@@ -1,0 +1,22 @@
+# Build and package output
+/build/
+/build-*/
+/cmake-build-*/
+/dist/
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
+*.user
+
+# Local caches and downloaded tooling
+__pycache__/
+*.py[cod]
+node_modules/
+.cache/
+**/impeccable/scripts/bin/
+.impeccable/config.local.json
+
+# Local environment files
+.env
+.env.*
+!.env.example

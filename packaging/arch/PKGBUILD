@@ -1,0 +1,40 @@
+# Local source recipe; scripts/build-arch-package.sh supplies the archive and checksum.
+pkgname=lyric-linux
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Native Qt lyrics companion and Wayland desktop overlay'
+arch=('x86_64' 'aarch64')
+# The original application has no declared license. Do not infer one from
+# dependencies or the adapted components; their notices are installed by CMake.
+depends=(
+    'gcc-libs' 'glibc'
+    # qt6-declarative includes the QtQuick.Dialogs and QtQuick.Effects runtime modules.
+    'qt6-base>=6.8' 'qt6-declarative>=6.8' 'qt6-wayland>=6.8' 'qt6-svg>=6.8'
+    'layer-shell-qt>=6.6' 'wayland' 'opencc' 'openssl>=3' 'zlib'
+)
+makedepends=('cmake>=3.24' 'ninja' 'pkgconf')
+checkdepends=('dbus')
+source=("$pkgname-$pkgver.tar.gz")
+# Replaced with the snapshot SHA-256 in the temporary recipe before makepkg runs.
+sha256sums=('@SOURCE_SHA256@')
+
+build() {
+    cmake -S "$srcdir/$pkgname-$pkgver" -B "$srcdir/build" -G Ninja \
+        -DCMAKE_BUILD_TYPE=None \
+        -DCMAKE_INSTALL_PREFIX=/usr \
+        -DBUILD_TESTING=ON
+    cmake --build "$srcdir/build" --parallel "${CMAKE_BUILD_PARALLEL_LEVEL:-2}"
+}
+
+check() {
+    mkdir -p "$srcdir/test-state"/{config,data,cache}
+    XDG_CONFIG_HOME="$srcdir/test-state/config" \
+    XDG_DATA_HOME="$srcdir/test-state/data" \
+    XDG_CACHE_HOME="$srcdir/test-state/cache" \
+    QT_QPA_PLATFORM=offscreen \
+        dbus-run-session -- ctest --test-dir "$srcdir/build" --output-on-failure
+}
+
+package() {
+    DESTDIR="$pkgdir" cmake --install "$srcdir/build"
+}

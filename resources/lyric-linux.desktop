@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Lyric Linux
+Name[zh_CN]=Lyric Linux 桌面歌词
+Comment=Synchronized lyrics from your media player
+Comment[zh_CN]=读取系统播放器并显示同步歌词
+Exec=lyric-linux --overlay
+Icon=lyric-linux
+Terminal=false
+Categories=AudioVideo;Audio;Qt;
+Keywords=lyrics;music;MPRIS;Wayland;
+StartupNotify=true
+StartupWMClass=lyric-linux
