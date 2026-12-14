@@ -1,5 +1,5 @@
 #pragma once
-#include "playerselector.h"
+#include "media/mediasessionbackend.h"
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QHash>
@@ -72,18 +72,15 @@ class MprisConnection : public QObject {
     QTimer m_seekConfirmation;
 };
 
-class MprisClient : public QObject {
+class MprisClient : public MediaSessionBackend {
     Q_OBJECT
   public:
     explicit MprisClient(PlayerSelector *selector, const QDBusConnection &bus = QDBusConnection::sessionBus(),
                          QObject *parent = nullptr);
-    void start();
-    void recalibrate();
-    void seekTo(const Lyrics::SeekRequest &request);
-    void sendTransport(const Lyrics::TransportRequest &request);
-  signals:
-    void seekFinished(const Lyrics::SeekRequest &request, bool success, const QString &message);
-    void transportFinished(const Lyrics::TransportRequest &request, bool success, const QString &message);
+    void start() override;
+    void recalibrate() override;
+    void seekTo(const Lyrics::SeekRequest &request) override;
+    void sendTransport(const Lyrics::TransportRequest &request) override;
   private slots:
     void ownerChanged(const QString &name, const QString &oldOwner, const QString &newOwner);
 

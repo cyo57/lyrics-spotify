@@ -16,7 +16,7 @@ ApplicationWindow {
     minimumWidth: 640
     minimumHeight: 400
     visible: true
-    title: "Lyric Linux"
+    title: Qt.platform.os === "windows" ? "Lyric Windows" : "Lyric Linux"
     onClosing: function (close) {
         if (close.accepted)
             Qt.quit();

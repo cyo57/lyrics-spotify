@@ -128,6 +128,9 @@ struct FetchResult {
 };
 QString sourceName(Source source);
 bool isSeekableTrackPath(const QString &trackId);
+// Human-readable player name for both MPRIS service names and Windows SMTC
+// source app user model IDs. Never used as an identity key.
+QString playerDisplayName(const QString &serviceName);
 QByteArray recordingTuple(const TrackMetadata &metadata);
 QString recordingKey(const TrackMetadata &metadata);
 bool isMetadataEnrichment(const TrackMetadata &previous, const TrackMetadata &enriched);

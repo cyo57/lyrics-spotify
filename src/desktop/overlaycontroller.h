@@ -1,14 +1,12 @@
 #pragma once
+#include "desktop/overlayplatform.h"
 #include <QObject>
 #include <QPointer>
 #include <QQuickWindow>
-#include <QSocketNotifier>
 #include <QTimer>
+#include <memory>
 #include <optional>
 
-struct wl_display;
-struct wl_registry;
-struct wl_callback;
 class QQmlEngine;
 
 namespace Lyrics {
@@ -56,7 +54,6 @@ class OverlayController : public QObject {
     void changed();
 
   private:
-    void discoverCapability();
     void recreate();
     void closeWindow();
     void saveSettings();
@@ -77,10 +74,7 @@ class OverlayController : public QObject {
     int m_y = 32;
     QString m_screen;
     QString m_error;
-    wl_display *m_display = nullptr;
-    wl_registry *m_registry = nullptr;
-    wl_callback *m_sync = nullptr;
-    QSocketNotifier *m_notifier = nullptr;
-    bool m_advertised = false;
+    bool m_capabilityDecided = false;
+    std::unique_ptr<OverlayPlatformProbe> m_probe;
 };
 } // namespace Lyrics

@@ -1,10 +1,10 @@
 add_library(lyric_storage STATIC lyricsstore.h lyricsstore.cpp)
 target_link_libraries(lyric_storage PUBLIC lyric_core Qt6::Sql)
 target_include_directories(lyric_storage PUBLIC ${PROJECT_SOURCE_DIR}/src)
-target_compile_options(lyric_storage PRIVATE -Wall -Wextra -Wpedantic)
+lyric_enable_warnings(lyric_storage)
 
 if(BUILD_TESTING)
     qt_add_executable(test_storage ${PROJECT_SOURCE_DIR}/tests/unit/test_storage.cpp)
     target_link_libraries(test_storage PRIVATE lyric_storage Qt6::Test)
-    add_test(NAME storage COMMAND test_storage)
+    lyric_add_test(NAME storage COMMAND test_storage)
 endif()

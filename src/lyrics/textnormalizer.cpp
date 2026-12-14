@@ -1,18 +1,34 @@
 #include "textnormalizer.h"
 #include <QDebug>
 #include <QRegularExpression>
+#if defined(LYRIC_WITH_OPENCC)
+#include <QCoreApplication>
+#include <QFileInfo>
+#include <opencc/SimpleConverter.hpp>
+#endif
 #include <map>
 #include <memory>
-#include <opencc/SimpleConverter.hpp>
 
 namespace Lyrics {
 namespace {
+#if defined(LYRIC_WITH_OPENCC)
+QString configLocation(const std::string &config) {
+#if defined(Q_OS_WIN)
+    // Packaged Windows builds ship the OpenCC dictionaries next to the executable;
+    // the library default would point at the build machine's install prefix.
+    const QString bundled =
+        QCoreApplication::applicationDirPath() + QStringLiteral("/opencc/") + QString::fromStdString(config);
+    if (QFileInfo::exists(bundled))
+        return bundled;
+#endif
+    return QString::fromStdString(config);
+}
 QString converted(const QString &value, const std::string &config) {
     try {
         thread_local std::map<std::string, std::unique_ptr<opencc::SimpleConverter>> converters;
         auto &converter = converters[config];
         if (!converter)
-            converter = std::make_unique<opencc::SimpleConverter>(config);
+            converter = std::make_unique<opencc::SimpleConverter>(configLocation(config).toStdString());
         return QString::fromStdString(converter->Convert(value.toStdString()));
     } catch (const std::exception &error) {
         thread_local QStringList reported;
@@ -24,6 +40,12 @@ QString converted(const QString &value, const std::string &config) {
         return value;
     }
 }
+#else
+// Builds without OpenCC (currently optional on Windows) keep original text.
+QString converted(const QString &value, const std::string &) {
+    return value;
+}
+#endif
 QString comparisonKey(const QString &value) {
     auto normalized = value.normalized(QString::NormalizationForm_KC).toCaseFolded();
     static const QRegularExpression nonAlphanumeric(QStringLiteral("[^\\p{L}\\p{N}]+"));

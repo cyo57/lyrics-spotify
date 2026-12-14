@@ -1,4 +1,4 @@
-#include "media/mprisclient.h"
+#include "media/mpris/mprisclient.h"
 #include "media/playbackclock.h"
 #include "media/timingpolicy.h"
 #include <QDBusObjectPath>

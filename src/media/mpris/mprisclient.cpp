@@ -1,5 +1,5 @@
-#include "mprisclient.h"
-#include "timingpolicy.h"
+#include "media/mpris/mprisclient.h"
+#include "media/timingpolicy.h"
 #include <QDBusArgument>
 #include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
@@ -491,7 +491,7 @@ void MprisConnection::seeked(qlonglong microseconds) {
 }
 
 MprisClient::MprisClient(PlayerSelector *selector, const QDBusConnection &bus, QObject *parent)
-    : QObject(parent), m_bus(bus), m_selector(selector) {
+    : MediaSessionBackend(parent), m_bus(bus), m_selector(selector) {
     qRegisterMetaType<SeekRequest>();
     qRegisterMetaType<TransportRequest>();
     m_poll.setInterval(TimingPolicy::calibrationIntervalMs);

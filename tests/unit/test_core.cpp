@@ -366,6 +366,14 @@ class CoreTests : public QObject {
         changed.durationMs = 280000;
         QVERIFY(!isMetadataEnrichment(enriched, changed));
     }
+    void playerNamesCoverMprisAndSmtcSources() {
+        QCOMPARE(playerDisplayName(QStringLiteral("org.mpris.MediaPlayer2.spotify")), QStringLiteral("spotify"));
+        QCOMPARE(playerDisplayName(QStringLiteral("Tencent.QQMusic_8wekyb3d8bbwe!QQMusic")),
+                 QStringLiteral("QQMusic"));
+        QCOMPARE(playerDisplayName(QStringLiteral("cloudmusic.exe")), QStringLiteral("cloudmusic"));
+        QCOMPARE(playerDisplayName(QString()), QString());
+        QVERIFY(isSeekableTrackPath(QStringLiteral("/org/lyriclinux/smtc/0123456789ab")));
+    }
     void traditionalComparisonPreservesDisplayAndIdentity() {
         auto p = player(":1.10", 1, QStringLiteral("愛與夢"));
         p.metadata.artists = {QStringLiteral("測試樂團")};

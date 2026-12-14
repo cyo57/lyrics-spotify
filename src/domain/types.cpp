@@ -38,6 +38,23 @@ bool isSeekableTrackPath(const QString &trackId) {
     return pattern.match(trackId).hasMatch() && trackId != QStringLiteral("/org/mpris/MediaPlayer2/TrackList/NoTrack");
 }
 
+QString playerDisplayName(const QString &serviceName) {
+    if (serviceName.startsWith(QStringLiteral("org.mpris.MediaPlayer2.")))
+        return serviceName.section(u'.', 3);
+    // SMTC reports an AUMID such as "Tencent.QQMusic_...!QQMusic"; prefer the
+    // application id after '!' and drop the package family hash.
+    QString name = serviceName;
+    const qsizetype bang = name.indexOf(u'!');
+    if (bang >= 0)
+        name = name.mid(bang + 1);
+    const qsizetype underscore = name.indexOf(u'_');
+    if (underscore > 0)
+        name.truncate(underscore);
+    if (name.endsWith(QStringLiteral(".exe"), Qt::CaseInsensitive))
+        name.chop(4);
+    return name;
+}
+
 QByteArray recordingTuple(const TrackMetadata &metadata) {
     auto normalize = [](const QString &text) {
         return text.normalized(QString::NormalizationForm_KC).simplified().toCaseFolded();

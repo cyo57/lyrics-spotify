@@ -1,5 +1,6 @@
 #include "lyrics/lyricparser.h"
 #include "lyrics/lyricscontroller.h"
+#include <QDir>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -151,7 +152,7 @@ class ControllerStorageTests : public QObject {
     Q_OBJECT
   private slots:
     void currentPolicyCacheRestartAvoidsProviderRequests() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-controller-current-policy-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-controller-current-policy-XXXXXX"));
         const auto paths = storagePaths(temporary.path());
         const auto p = snapshot();
         const auto c = choice(p);
@@ -172,7 +173,7 @@ class ControllerStorageTests : public QObject {
     }
 
     void staleCacheDisplaysBeforeRefreshAndKeepsSameReferenceOffset() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-controller-refresh-same-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-controller-refresh-same-XXXXXX"));
         const auto paths = storagePaths(temporary.path());
         const auto p = snapshot();
         const auto c = choice(p);
@@ -212,7 +213,7 @@ class ControllerStorageTests : public QObject {
     }
 
     void refreshedReferenceRestoresItsOwnStoredOffset() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-controller-refresh-offset-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-controller-refresh-offset-XXXXXX"));
         const auto paths = storagePaths(temporary.path());
         const auto p = snapshot();
         const auto old = choice(p);
@@ -247,7 +248,7 @@ class ControllerStorageTests : public QObject {
     }
     void newerUserAdvanceWinsQueuedDownloadCompletion() {
         QFETCH(bool, sameReference);
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-controller-advance-race-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-controller-advance-race-XXXXXX"));
         const auto paths = storagePaths(temporary.path());
         const auto p = snapshot();
         const auto old = choice(p);
@@ -302,7 +303,7 @@ class ControllerStorageTests : public QObject {
     }
     void unsuccessfulRefreshRetainsOfflineLyricsAndOldMapping() {
         QFETCH(QString, failureMode);
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-controller-offline-refresh-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-controller-offline-refresh-XXXXXX"));
         const auto paths = storagePaths(temporary.path());
         const auto p = snapshot();
         const auto old = choice(p);
@@ -347,7 +348,7 @@ class ControllerStorageTests : public QObject {
     }
 
     void manualChoiceFencesLateStaleCacheRefresh() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-controller-manual-refresh-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-controller-manual-refresh-XXXXXX"));
         const auto paths = storagePaths(temporary.path());
         const auto p = snapshot();
         const auto old = choice(p);
@@ -386,7 +387,7 @@ class ControllerStorageTests : public QObject {
     }
 
     void importFencesLateStaleCacheRefresh() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-controller-import-refresh-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-controller-import-refresh-XXXXXX"));
         const auto paths = storagePaths(temporary.path());
         const auto p = snapshot();
         const auto old = choice(p);
@@ -441,7 +442,7 @@ class ControllerStorageTests : public QObject {
     }
     void refreshRepliesCannotCrossRuntimeGenerations() {
         QFETCH(QString, transition);
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-controller-refresh-generation-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-controller-refresh-generation-XXXXXX"));
         const auto paths = storagePaths(temporary.path());
         const auto a = snapshot();
         const auto old = choice(a);
@@ -497,7 +498,7 @@ class ControllerStorageTests : public QObject {
     }
 
     void failedWriteLeavesCurrentLyricsReadable() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-controller-error-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-controller-error-XXXXXX"));
         QFile file(temporary.path() + QStringLiteral("/blocked-library"));
         QVERIFY(file.open(QIODevice::WriteOnly));
         file.write("regular file");
@@ -518,7 +519,7 @@ class ControllerStorageTests : public QObject {
         QCOMPARE(controller.advanceMs(), 800);
     }
     void restartBindingOffsetAndBoundCacheMiss() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-controller-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-controller-XXXXXX"));
         QVERIFY(temporary.isValid());
         const StoragePaths paths{temporary.path() + QStringLiteral("/library"),
                                  temporary.path() + QStringLiteral("/cache")};
@@ -571,7 +572,7 @@ class ControllerStorageTests : public QObject {
         }
     }
     void copiedImportSurvivesClearAndSourceDeletion() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-controller-import-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-controller-import-XXXXXX"));
         QVERIFY(temporary.isValid());
         const StoragePaths paths{temporary.path() + QStringLiteral("/library"),
                                  temporary.path() + QStringLiteral("/cache")};
@@ -612,7 +613,7 @@ class ControllerStorageTests : public QObject {
         }
     }
     void staleImportCommitCannotReplaceNextTrack() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-controller-race-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-controller-race-XXXXXX"));
         const StoragePaths paths{temporary.path() + QStringLiteral("/library"),
                                  temporary.path() + QStringLiteral("/cache")};
         LyricsStore store(paths);

@@ -6,6 +6,7 @@
 #include <QGuiApplication>
 #include <QQuickWindow>
 #include <QSettings>
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -416,22 +417,27 @@ AppFacade::DesktopReveal AppFacade::projectDesktopReveal(std::optional<qint64> p
         considerEnd(lines[group + 1].startMs);
     if (m_snapshot.metadata.durationMs)
         considerEnd(adjusted(*m_snapshot.metadata.durationMs));
-    const long double duration = end ? static_cast<long double>(*end) - start : 8000.L;
-    result.durationMs =
-        static_cast<qint64>(qMin(duration, static_cast<long double>(std::numeric_limits<qint64>::max())));
+    // Integer span keeps the exact endpoint on MSVC, where long double is double.
+    qint64 span = 8000;
+    if (end) {
+        span = start < 0 && *end > std::numeric_limits<qint64>::max() + start
+                   ? std::numeric_limits<qint64>::max()
+                   : *end - start;
+    }
+    result.durationMs = span;
     if (m_desktop.retained) {
         result.progress = 1;
         return result;
     }
-    const long double head = qMin(350.L, duration * .15L);
+    const double duration = static_cast<double>(span);
+    const double head = qMin(350.0, duration * .15);
     // Reserve two display samples in wall time, bounded to half the source span.
     // A shorter tail can fall entirely between ticks, losing the terminal glyphs.
     // Keep at least 35% of even a tiny span for motion; never extend source timing.
-    const long double sampleGuard =
-        qMin(duration * .5L, 2.L * TimingPolicy::displayIntervalMs * static_cast<long double>(result.rate));
-    const long double tail = qMax(qMin(450.L, duration * .15L), sampleGuard);
-    const long double elapsed = static_cast<long double>(adjusted(*position)) - start;
-    result.progress = static_cast<qreal>(qBound(0.L, (elapsed - head) / (duration - head - tail), 1.L));
+    const double sampleGuard = qMin(duration * .5, 2.0 * TimingPolicy::displayIntervalMs * result.rate);
+    const double tail = qMax(qMin(450.0, duration * .15), sampleGuard);
+    const double elapsed = static_cast<double>(adjusted(*position)) - static_cast<double>(start);
+    result.progress = static_cast<qreal>(qBound(0.0, (elapsed - head) / (duration - head - tail), 1.0));
     return result;
 }
 void AppFacade::requestOverlayLock() {
@@ -444,13 +450,13 @@ QVariantList AppFacade::players() const {
     bool manualPresent = false;
     for (const auto &player : m_selector->players()) {
         manualPresent |= player.serviceName == m_selector->manualService();
-        list.append(QVariantMap{{QStringLiteral("name"), player.serviceName.section(u'.', 3)},
+        list.append(QVariantMap{{QStringLiteral("name"), playerDisplayName(player.serviceName)},
                                 {QStringLiteral("service"), player.serviceName}});
     }
     if (!m_selector->manualService().isEmpty() && !manualPresent)
-        list.append(QVariantMap{
-            {QStringLiteral("name"), m_selector->manualService().section(u'.', 3) + QStringLiteral("（等待连接）")},
-            {QStringLiteral("service"), m_selector->manualService()}});
+        list.append(QVariantMap{{QStringLiteral("name"),
+                                 playerDisplayName(m_selector->manualService()) + QStringLiteral("（等待连接）")},
+                                {QStringLiteral("service"), m_selector->manualService()}});
     return list;
 }
 int AppFacade::selectedPlayerIndex() const {
@@ -475,8 +481,17 @@ QVariantList AppFacade::candidates() const {
     return list;
 }
 void AppFacade::selectPlayer(const QString &service) {
-    if (!service.isEmpty() && !service.startsWith(QStringLiteral("org.mpris.MediaPlayer2.")))
-        return;
+    if (!service.isEmpty() && !service.startsWith(QStringLiteral("org.mpris.MediaPlayer2."))) {
+        // Windows SMTC services are opaque AUMIDs, so accept an existing session
+        // instead of a fixed prefix; arbitrary strings stay rejected.
+        const auto known = m_selector->players();
+        const bool present =
+            std::any_of(known.cbegin(), known.cend(), [&service](const auto &player) {
+                return player.serviceName == service;
+            });
+        if (!present)
+            return;
+    }
     invalidateSeek();
     QSettings().setValue(QStringLiteral("player/manualService"), service);
     if (service.isEmpty())

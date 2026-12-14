@@ -3,6 +3,7 @@
 #include "storage/lyricsstore.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
+#include <QDir>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -133,7 +134,7 @@ class StorageTest : public QObject {
     Q_OBJECT
   private slots:
     void automaticPolicyRoundTripPreservesDocumentAndSchema() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         QVERIFY(directory.isValid());
         const auto original = document();
         {
@@ -192,7 +193,7 @@ class StorageTest : public QObject {
 
     void staleAutomaticPolicyKeepsOfflinePayload() {
         QFETCH(QJsonValue, revision);
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         const auto original = document();
         const auto cacheFile = paths(directory.path()).cacheDirectory + QStringLiteral("/lyrics.sqlite");
         const auto reference = LyricsStore::providerReference(candidate());
@@ -239,7 +240,7 @@ class StorageTest : public QObject {
     }
 
     void automaticProvenanceDoesNotChangeManualOrImportPriority() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         const auto manual = candidate(QStringLiteral("manual-mid"));
         const auto automatic = candidate(QStringLiteral("automatic-mid"));
         const auto importedTrack = track(QStringLiteral("Imported song"));
@@ -317,7 +318,7 @@ class StorageTest : public QObject {
     }
 
     void policyRefreshReplacesOnlyMappingAndPreservesAdjustments() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         const auto previous = candidate(QStringLiteral("old-policy-mid"));
         const auto revised = candidate(QStringLiteral("new-policy-mid"));
         const auto previousReference = LyricsStore::providerReference(previous);
@@ -374,7 +375,7 @@ class StorageTest : public QObject {
     }
 
     void downloadCompletionRestoresOnlyItsReferenceAdjustment() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         const auto first = candidate(QStringLiteral("first-mid"));
         const auto second = candidate(QStringLiteral("second-mid"));
         const auto third = candidate(QStringLiteral("third-mid"));
@@ -409,7 +410,7 @@ class StorageTest : public QObject {
     }
 
     void unavailableAdjustmentDoesNotFailCommittedDownload() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         auto locations = paths(directory.path());
         locations.libraryDirectory = directory.filePath(QStringLiteral("library-is-a-file"));
         QVERIFY(writeFile(locations.libraryDirectory, QByteArray("preserved sentinel")));
@@ -442,7 +443,7 @@ class StorageTest : public QObject {
 
     void invalidAutomaticAdjustmentKeepsVerifiedOfflineDocument() {
         QFETCH(qint64, invalidAdvance);
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         const auto locations = paths(directory.path());
         const auto original = document();
         const auto reference = LyricsStore::providerReference(candidate());
@@ -489,7 +490,7 @@ class StorageTest : public QObject {
     }
 
     void processRestartRestoresExactProviderAndOffset() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         QVERIFY(directory.isValid());
         QProcess child;
         child.start(QCoreApplication::applicationFilePath(), {QStringLiteral("--storage-child"), directory.path()});
@@ -510,7 +511,7 @@ class StorageTest : public QObject {
     }
 
     void copiedImportSurvivesDeletionAndCacheClear() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         QVERIFY(directory.isValid());
         const auto filename = directory.filePath(QStringLiteral("source.lrc"));
         const auto original = QByteArray::fromHex("efbbbf") +
@@ -551,7 +552,7 @@ class StorageTest : public QObject {
     }
 
     void cacheMissKeepsManualBindingAndDocumentSpecificOffset() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         LyricsStore store(paths(directory.path()));
         QVERIFY(awaitWrite(store, [&] { store.bind(track(), candidate(), context()); }).success);
         const auto firstReference = LyricsStore::providerReference(candidate());
@@ -573,7 +574,7 @@ class StorageTest : public QObject {
     }
 
     void recordingVersionsAndFullTuplePreventFalseBinding() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         {
             LyricsStore store(paths(directory.path()));
             QVERIFY(awaitWrite(store, [&] { store.bind(track(), candidate(), context()); }).success);
@@ -595,7 +596,7 @@ class StorageTest : public QObject {
     }
 
     void cacheVersionAndCorruptionReparseOrMiss() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         const auto cacheFile = paths(directory.path()).cacheDirectory + QStringLiteral("/lyrics.sqlite");
         {
             LyricsStore store(paths(directory.path()));
@@ -642,7 +643,7 @@ class StorageTest : public QObject {
     }
 
     void corruptedSourceCannotMasqueradeAsBoundDocument() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         {
             LyricsStore store(paths(directory.path()));
             QVERIFY(
@@ -661,7 +662,7 @@ class StorageTest : public QObject {
     }
 
     void failedImportRollsBackBothContentAndBinding() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         const auto filename = directory.filePath(QStringLiteral("source.lrc"));
         QVERIFY(writeFile(filename, QByteArray("[00:01]Atomic import")));
         LyricsStore store(paths(directory.path()));
@@ -686,7 +687,7 @@ class StorageTest : public QObject {
     }
 
     void importsRejectInvalidUtf8AndOversizedFiles() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         LyricsStore store(paths(directory.path()));
         const auto filename = directory.filePath(QStringLiteral("invalid.lrc"));
         QVERIFY(writeFile(filename, QByteArray::fromHex("5b30303a30315dfffe")));
@@ -705,7 +706,7 @@ class StorageTest : public QObject {
     }
 
     void openFailurePreservesBindingAndReportsFailure() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         auto locations = paths(directory.path());
         locations.cacheDirectory = directory.filePath(QStringLiteral("cache-is-a-file"));
         QVERIFY(writeFile(locations.cacheDirectory, QByteArray("sentinel")));
@@ -727,7 +728,7 @@ class StorageTest : public QObject {
     }
 
     void unsupportedSchemaPreservesOriginalData() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         const auto databaseFile = directory.filePath(QStringLiteral("library.sqlite"));
         {
             Database database(databaseFile);
@@ -753,7 +754,7 @@ class StorageTest : public QObject {
     }
 
     void slowWorkerKeepsUiResponsiveAndPreservesTags() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         LyricsStore store(paths(directory.path()));
         QVERIFY(awaitWrite(store, [&] { store.bind(track(), candidate(), context()); }).success);
         Database locked(paths(directory.path()).libraryDirectory + QStringLiteral("/library.sqlite"));
@@ -783,7 +784,7 @@ class StorageTest : public QObject {
     }
 
     void boundedCacheEvictsMappingsWithoutTouchingManualChoice() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         LyricsStore store(paths(directory.path()), nullptr, {2, 8192});
         const auto a = track(QStringLiteral("A"));
         const auto b = track(QStringLiteral("B"));
@@ -815,7 +816,7 @@ class StorageTest : public QObject {
     }
 
     void byteBoundRejectsOversizedDownloads() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         LyricsStore store(paths(directory.path()), nullptr, {100, 100});
         const auto failed = awaitWrite(store, [&] { store.saveDownload(track(), candidate(), document(), context()); });
         QVERIFY(!failed.success);
@@ -824,7 +825,7 @@ class StorageTest : public QObject {
     }
 
     void provenEnrichmentCopiesImportsAndOffsetsConservatively() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         const auto filename = directory.filePath(QStringLiteral("import.lrc"));
         QVERIFY(writeFile(filename, QByteArray("[00:01]Alias import")));
         auto initial = track();
@@ -856,7 +857,7 @@ class StorageTest : public QObject {
     }
 
     void enrichmentCannotOverwriteExistingManualBinding() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         LyricsStore store(paths(directory.path()));
         auto initial = track();
         initial.durationMs.reset();
@@ -872,7 +873,7 @@ class StorageTest : public QObject {
     }
 
     void incompleteIdentityIsNeverPersisted() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         LyricsStore store(paths(directory.path()));
         auto incomplete = track();
         incomplete.artists.clear();
@@ -883,7 +884,7 @@ class StorageTest : public QObject {
     }
 
     void downloadedProvenanceMustMatchCandidate() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         LyricsStore store(paths(directory.path()));
         auto incorrect = document();
         incorrect.source = Source::NetEase;
@@ -903,7 +904,7 @@ class StorageTest : public QObject {
     }
 
     void untranslatedAndInstrumentalDocumentsRemainCacheable() {
-        QTemporaryDir directory(QStringLiteral("/tmp/lyric-storage-XXXXXX"));
+        QTemporaryDir directory(QDir::tempPath() + QStringLiteral("/lyric-storage-XXXXXX"));
         LyricsStore store(paths(directory.path()));
         auto untranslated = LyricParser::parse(QStringLiteral("[00:01]Original only"));
         untranslated.source = Source::QQ;

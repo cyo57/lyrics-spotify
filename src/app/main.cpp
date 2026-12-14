@@ -1,22 +1,36 @@
 #include "appfacade.h"
 #include "desktop/overlaycontroller.h"
-#include "media/mprisclient.h"
+#include "media/mediasessionbackend.h"
 #include "providers/neteaseprovider.h"
 #include "providers/qqmusicprovider.h"
 #include "storage/lyricsstore.h"
 #include <QCommandLineParser>
 #include <QGuiApplication>
+#include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QScreen>
 #include <QTimer>
 #include <memory>
+#ifdef Q_OS_WIN
+#include <dwmapi.h>
+#include <shobjidl_core.h>
+#include <windows.h>
+#endif
 
 int main(int argc, char **argv) {
     QGuiApplication app(argc, argv);
+#if defined(Q_OS_WIN)
+    QCoreApplication::setApplicationName(QStringLiteral("lyric-windows"));
+    SetCurrentProcessExplicitAppUserModelID(L"LyricLinux.LyricWindows");
+#else
     QCoreApplication::setApplicationName(QStringLiteral("lyric-linux"));
+#endif
     QCoreApplication::setOrganizationName(QStringLiteral("LyricLinux"));
     QCoreApplication::setApplicationVersion(QStringLiteral("0.1.0"));
+#ifndef Q_OS_WIN
     QGuiApplication::setDesktopFileName(QStringLiteral("lyric-linux"));
+#endif
+    QGuiApplication::setWindowIcon(QIcon(QStringLiteral(":/icons/lyric-linux.svg")));
     QCommandLineParser parser;
     parser.addHelpOption();
     parser.addVersionOption();
@@ -49,6 +63,13 @@ int main(int argc, char **argv) {
         Qt::QueuedConnection);
     engine.loadFromModule(QStringLiteral("LyricLinux"), QStringLiteral("Main"));
     if (auto *mainWindow = qobject_cast<QQuickWindow *>(engine.rootObjects().value(0))) {
+#ifdef Q_OS_WIN
+        // Windows 11 dark title bar; ignored on older systems.
+        if (auto *native = reinterpret_cast<HWND>(mainWindow->winId())) {
+            const BOOL dark = TRUE;
+            DwmSetWindowAttribute(native, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof(dark));
+        }
+#endif
         const auto constrainWindow = [mainWindow] {
             const auto *screen = mainWindow->screen();
             if (!screen || mainWindow->windowState() != Qt::WindowNoState)
@@ -77,12 +98,15 @@ int main(int argc, char **argv) {
         QObject::connect(mainWindow, &QWindow::screenChanged, mainWindow, watchScreen);
         watchScreen(mainWindow->screen());
     }
-    Lyrics::MprisClient media(&selector);
-    QObject::connect(&facade, &Lyrics::AppFacade::recalibrationRequested, &media, &Lyrics::MprisClient::recalibrate);
-    QObject::connect(&facade, &Lyrics::AppFacade::seekRequested, &media, &Lyrics::MprisClient::seekTo);
-    QObject::connect(&media, &Lyrics::MprisClient::seekFinished, &facade, &Lyrics::AppFacade::completeSeek);
-    QObject::connect(&facade, &Lyrics::AppFacade::transportRequested, &media, &Lyrics::MprisClient::sendTransport);
-    QObject::connect(&media, &Lyrics::MprisClient::transportFinished, &facade, &Lyrics::AppFacade::completeTransport);
+    auto media = Lyrics::createMediaSessionBackend(&selector);
+    QObject::connect(&facade, &Lyrics::AppFacade::recalibrationRequested, media.get(),
+                     &Lyrics::MediaSessionBackend::recalibrate);
+    QObject::connect(&facade, &Lyrics::AppFacade::seekRequested, media.get(), &Lyrics::MediaSessionBackend::seekTo);
+    QObject::connect(media.get(), &Lyrics::MediaSessionBackend::seekFinished, &facade, &Lyrics::AppFacade::completeSeek);
+    QObject::connect(&facade, &Lyrics::AppFacade::transportRequested, media.get(),
+                     &Lyrics::MediaSessionBackend::sendTransport);
+    QObject::connect(media.get(), &Lyrics::MediaSessionBackend::transportFinished, &facade,
+                     &Lyrics::AppFacade::completeTransport);
     if (!parser.isSet(QStringLiteral("diagnostic"))) {
         QObject::connect(&app, &QGuiApplication::applicationStateChanged, &facade,
                          [&facade](Qt::ApplicationState state) {
@@ -93,7 +117,7 @@ int main(int argc, char **argv) {
     if (parser.isSet(QStringLiteral("diagnostic")))
         facade.diagnostic();
     else
-        media.start();
+        media->start();
     if (parser.isSet(QStringLiteral("overlay")))
         facade.setOverlayEnabled(true);
     bool valid = false;

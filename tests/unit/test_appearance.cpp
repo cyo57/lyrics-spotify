@@ -1,5 +1,6 @@
 #include "app/artworkpalette.h"
 #include "app/lyricstyle.h"
+#include <QDir>
 #include <QFile>
 #include <QFontDatabase>
 #include <QSettings>
@@ -17,7 +18,7 @@ class AppearanceTest : public QObject {
         QCoreApplication::setApplicationName(QStringLiteral("AppearanceTests"));
     }
     void newWindowDefaultsPreserveSavedAppearance() {
-        QTemporaryDir dir(QStringLiteral("/tmp/lyrics-style-new-window-XXXXXX"));
+        QTemporaryDir dir(QDir::tempPath() + QStringLiteral("/lyrics-style-new-window-XXXXXX"));
         QVERIFY(dir.isValid());
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
@@ -48,7 +49,7 @@ class AppearanceTest : public QObject {
         QCOMPARE(desktop.fontSize(), 28);
     }
     void migrationIsPerKeyAndOneTime() {
-        QTemporaryDir dir(QStringLiteral("/tmp/lyrics-style-migration-XXXXXX"));
+        QTemporaryDir dir(QDir::tempPath() + QStringLiteral("/lyrics-style-migration-XXXXXX"));
         QVERIFY(dir.isValid());
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
@@ -77,7 +78,7 @@ class AppearanceTest : public QObject {
         QCOMPARE(settings.value("view/color").value<QColor>(), QColor("#12abef"));
     }
     void editsResetAndRestartStayIndependent() {
-        QTemporaryDir dir(QStringLiteral("/tmp/lyrics-style-isolation-XXXXXX"));
+        QTemporaryDir dir(QDir::tempPath() + QStringLiteral("/lyrics-style-isolation-XXXXXX"));
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
         LyricStyle window("window"), desktop("desktop");
@@ -124,7 +125,7 @@ class AppearanceTest : public QObject {
         QCOMPARE(restored.shadowEnabled(), true);
     }
     void malformedPreferencesAndMissingFontsFallBack() {
-        QTemporaryDir dir(QStringLiteral("/tmp/lyrics-style-validation-XXXXXX"));
+        QTemporaryDir dir(QDir::tempPath() + QStringLiteral("/lyrics-style-validation-XXXXXX"));
         QSettings::setDefaultFormat(QSettings::IniFormat);
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, dir.path());
         QSettings settings;
@@ -162,7 +163,7 @@ class AppearanceTest : public QObject {
         QCOMPARE(desktop.effectiveFontFamily(), fonts.first());
     }
     void unwritableMigrationDoesNotClaimSuccess() {
-        QTemporaryDir dir(QStringLiteral("/tmp/lyrics-style-write-failure-XXXXXX"));
+        QTemporaryDir dir(QDir::tempPath() + QStringLiteral("/lyrics-style-write-failure-XXXXXX"));
         QVERIFY(dir.isValid());
         const QString blocked = dir.filePath(QStringLiteral("ordinary-file"));
         QFile file(blocked);

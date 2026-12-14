@@ -8,6 +8,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSettings>
+#include <QDir>
 #include <QTemporaryDir>
 #include <QWheelEvent>
 #include <QtTest>
@@ -42,7 +43,7 @@ class WindowPresentationTests : public QObject {
     }
     void toolbarTogglesRemainBoundAndAvailableAtMinimumSize() {
         qmlRegisterType(QUrl::fromLocalFile(QStringLiteral(APP_QML_DIR "/Overlay.qml")), "LyricLinux", 1, 0, "Overlay");
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-toolbar-toggle-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-toolbar-toggle-XXXXXX"));
         QVERIFY(temporary.isValid());
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temporary.path());
         PlayerSelector selector;
@@ -123,7 +124,7 @@ class WindowPresentationTests : public QObject {
         QCOMPARE(facade.overlayEnabled(), before);
     }
     void transportIconsActivateAndVisibilityReclaimsCompactSpace() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-icon-controls-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-icon-controls-XXXXXX"));
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temporary.path());
         PlayerSelector selector;
         LyricsController controller({});
@@ -246,7 +247,7 @@ class WindowPresentationTests : public QObject {
         QTRY_VERIFY(!play->isEnabled() && !previous->isEnabled() && !next->isEnabled());
     }
     void footerStatusKeepsOneRowAcrossCapabilitiesTracksAndErrors() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-footer-status-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-footer-status-XXXXXX"));
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temporary.path());
         PlayerSelector selector;
         LyricsController controller({});
@@ -305,7 +306,7 @@ class WindowPresentationTests : public QObject {
         QCOMPARE(view->height(), lyricHeight);
     }
     void settingsWheelReachesPlacementAfterChangingTabs() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-settings-scroll-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-settings-scroll-XXXXXX"));
         QVERIFY(temporary.isValid());
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temporary.path());
         PlayerSelector selector;
@@ -354,7 +355,7 @@ class WindowPresentationTests : public QObject {
     }
     void playerSelectorKeepsKeyboardAndExternalSelection() {
         QAccessible::setActive(true);
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-toolbar-player-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-toolbar-player-XXXXXX"));
         QVERIFY(temporary.isValid());
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temporary.path());
         PlayerSelector selector;
@@ -430,7 +431,7 @@ class WindowPresentationTests : public QObject {
         QCOMPARE(combo->property("currentText").toString(), QStringLiteral("自动选择播放器"));
     }
     void presetIsExplicitPersistentAndWindowOnly() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-window-preset-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-window-preset-XXXXXX"));
         QVERIFY(temporary.isValid());
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temporary.path());
         PlayerSelector selector;
@@ -468,7 +469,7 @@ class WindowPresentationTests : public QObject {
         QCOMPARE(restored.desktopStyle()->shadowOffsetX(), 19);
     }
     void tallLiteralPhraseStartsVisibleAndCanBeBrowsedToItsEnd() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-window-tall-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-window-tall-XXXXXX"));
         QVERIFY(temporary.isValid());
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temporary.path());
         PlayerSelector selector;
@@ -525,7 +526,7 @@ class WindowPresentationTests : public QObject {
         QTRY_VERIFY(row->mapToItem(view, QPointF()).y() <= 48);
     }
     void explicitFollowStopsAnActiveFlick() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-window-flick-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-window-flick-XXXXXX"));
         QVERIFY(temporary.isValid());
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temporary.path());
         PlayerSelector selector;
@@ -565,7 +566,7 @@ class WindowPresentationTests : public QObject {
         QCOMPARE(view->property("contentY").toReal(), settled);
     }
     void discontinuityCancelsMotionEvenWithinTheSamePhrase() {
-        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-window-motion-XXXXXX"));
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-window-motion-XXXXXX"));
         QVERIFY(temporary.isValid());
         QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temporary.path());
         PlayerSelector selector;

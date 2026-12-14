@@ -5,6 +5,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSettings>
+#include <QDir>
 #include <QTemporaryDir>
 #include <QtTest>
 #include <memory>
@@ -12,7 +13,7 @@
 using namespace Lyrics;
 namespace {
 struct OverlayFixture {
-    QTemporaryDir temporary{QStringLiteral("/tmp/lyrics-overlay-presentation-XXXXXX")};
+    QTemporaryDir temporary{QDir::tempPath() + QStringLiteral("/lyrics-overlay-presentation-XXXXXX")};
     PlayerSelector selector;
     LyricsController controller{{}};
     std::unique_ptr<AppFacade> facade;
