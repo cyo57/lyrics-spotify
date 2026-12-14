@@ -1,7 +1,9 @@
 # Lyric Linux
 
 Native Qt/QML lyrics companion for KDE Plasma Wayland and other compositors
-with Layer Shell. It reads MPRIS metadata/position from a media player, searches
+with Layer Shell, plus a Windows 11 client built from the same sources. It reads
+MPRIS metadata/position from a Linux media player or System Media Transport
+Controls sessions on Windows, searches
 QQ Music and NetEase Cloud Music, and renders one shared line timeline in a
 normal scrolling window and a transparent desktop overlay. Clicking a timed
 lyric can request the corresponding MPRIS playback position; no Spotify API
@@ -210,6 +212,59 @@ Headless output scaling/removal verifies
 protocol behavior, not every physical monitor configuration. Real playback
 pause/seek accuracy remains dependent on the player's reporting quality;
 read-only host inspection does not exercise those user playback actions.
+
+## Windows 11 client
+
+The same source tree builds a Windows 11 x64 client on the Windows System Media
+Transport Controls (SMTC) API. QQ Music, NetEase Cloud Music, Spotify, browsers
+and any other player that publishes to the Windows media flyout are discovered
+automatically; selection, transport commands and lyric seeking use the same
+capability and generation checks as the Linux client. SMTC runs on its own
+multi-threaded apartment thread so the GUI thread keeps Qt's single-threaded COM
+apartment for native dialogs.
+
+Desktop lyrics are an always-on-top, transparent, non-activating tool window
+kept out of the taskbar and switched with the same lock/click-through controls.
+A top-most window can cover borderless fullscreen applications but not
+exclusive-fullscreen games; keep games in borderless windowed mode when the
+overlay must stay visible. Clicking through uses `WS_EX_TRANSPARENT`, and the
+window never takes focus while locked.
+
+Requirements: Windows 11 x64, Visual Studio 2022 Build Tools with the MSVC v143
+toolset and the Windows 11 SDK (C++/WinRT projection headers), Qt 6.8+ for MSVC
+2022 x64, vcpkg with `opencc`, `zlib` and `openssl` for the
+`x64-windows-static-md` triplet, and CMake 3.24+.
+
+```powershell
+# one-time dependencies
+git clone https://github.com/microsoft/vcpkg.git D:\vcpkg
+D:\vcpkg\bootstrap-vcpkg.bat
+D:\vcpkg\vcpkg.exe install opencc:x64-windows-static-md zlib:x64-windows-static-md openssl:x64-windows-static-md
+$env:LYRIC_QT_DIR = 'D:\Qt\6.8.3\msvc2022_64'
+$env:LYRIC_VCPKG_ROOT = 'D:\vcpkg'
+
+# build and run the tests (offscreen Qt)
+cmake --preset windows-debug
+cmake --build --preset windows-debug
+ctest --preset windows-debug
+
+# portable package
+./scripts/build-windows-package.ps1
+```
+
+`build-windows-package.ps1` builds Release, runs `windeployqt`, copies the
+OpenCC conversion data and third-party notices, and writes
+`dist/lyric-windows-0.1.0-win64.zip`. The static-md triplet keeps the zip free of
+third-party DLLs; only Qt libraries and plugins are deployed. Start
+`lyric-windows.exe --overlay` for desktop lyrics. Preferences live under
+`%APPDATA%\LyricLinux\lyric-windows`, the SQLite lyrics library under
+`%LOCALAPPDATA%\LyricLinux\lyric-windows`, and caches under
+`%LOCALAPPDATA%\LyricLinux\lyric-windows\cache`.
+
+SMTC timeline precision depends on the player: the client polls the timeline,
+extrapolates from the reported `LastUpdatedTime`, and reports synchronization
+unavailable instead of inventing progress. Players that do not advertise
+position control keep lyric clicking disabled.
 
 ## Arch / CachyOS package installation
 

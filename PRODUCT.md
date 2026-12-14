@@ -4,13 +4,17 @@
 
 ## Platform
 
-Native Linux desktop: Qt Quick on Wayland. KDE Plasma and other compositors
-exposing Layer Shell support desktop lyrics; the ordinary window remains usable
-without that protocol. This project is neither a website nor an iOS/Android app.
+Two native desktop clients share one C++20/Qt 6 QML codebase: Linux on Wayland
+(MPRIS over D-Bus, Layer Shell desktop lyrics) and Windows 11 (System Media
+Transport Controls sessions, top-most transparent Win32 desktop lyrics). KDE
+Plasma and other compositors exposing Layer Shell support desktop lyrics; the
+ordinary window remains usable without that protocol. This project is neither a
+website nor an iOS/Android app.
 
 ## Users and Purpose
 
-Listeners use an existing MPRIS-compatible media player and want synchronized
+Listeners play audio in an existing MPRIS-compatible player on Linux or a media
+session published to the Windows system media controls, and want synchronized
 lyrics in a reading window or above other desktop applications. Lyric Linux
 finds and displays lyrics and can send explicit playback commands to the selected
 external player. Audio playback and downloading remain outside this application.
@@ -32,7 +36,9 @@ timeline. Cached/imported lyrics and durable manual choices work across restarts
 - Pointer pass-through and draggable desktop placement remain recoverable from
   Main. Its toolbar directly toggles desktop visibility and “锁定桌面歌词”,
   synchronized with settings. The overlay does not take keyboard focus or reserve
-  work area.
+  work area. On Windows it is a top-most, non-activating tool window kept out of
+  the taskbar; a top-most window cannot cover exclusive-fullscreen games, while
+  borderless fullscreen windows can be covered.
 - Previous, play/pause and next control the selected external player when its
   advertised capabilities permit. The main transport row is enabled by default,
   automatically fading out until pointer proximity or keyboard focus reveals it.
