@@ -371,6 +371,20 @@ ApplicationWindow {
             id: controlDock
             Layout.fillWidth: true
             Layout.preferredHeight: 44 + (root.width < 880 && root.backend.showPlaybackControls ? 52 : 0)
+            Item {
+                objectName: "transportProximityArea"
+                z: 1
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: transport.y - 72
+                width: Math.min(parent.width, 360)
+                height: 144
+                HoverHandler {
+                    id: transportProximity
+                    objectName: "transportProximityHandler"
+                    enabled: root.backend.showPlaybackControls && !transport.holding
+                    blocking: false
+                }
+            }
             RowLayout {
                 anchors.left: parent.left
                 anchors.bottom: parent.bottom
@@ -403,29 +417,50 @@ ApplicationWindow {
                 height: 44
                 spacing: 10
                 visible: root.backend.showPlaybackControls
+                property bool holding: false
+                readonly property bool revealed: transportProximity.hovered || previousButton.hovered || playButton.hovered || nextButton.hovered || previousButton.visualFocus || playButton.visualFocus || nextButton.visualFocus || holding
+                opacity: revealed ? 1 : 0
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: 180
+                        easing.type: Easing.OutCubic
+                    }
+                }
                 IconButton {
+                    id: previousButton
                     objectName: "previousTrackButton"
                     text: "上一首"
                     icon.source: "qrc:/icons/previous.svg"
                     enabled: root.backend.canGoPrevious && !root.backend.transportPending
                     unavailableReason: root.backend.transportHint || "播放器不支持上一首"
+                    onPressed: transport.holding = true
+                    onReleased: transport.holding = false
+                    onCanceled: transport.holding = false
                     onClicked: root.backend.previousTrack()
                 }
                 IconButton {
+                    id: playButton
                     objectName: "playPauseButton"
                     text: root.backend.playbackPlaying ? "暂停" : "播放"
                     icon.source: root.backend.playbackPlaying ? "qrc:/icons/pause.svg" : "qrc:/icons/play.svg"
                     emphasized: true
                     enabled: root.backend.canPlayPause && !root.backend.transportPending
                     unavailableReason: root.backend.transportHint || (root.backend.playbackPlaying ? "播放器不支持暂停" : "播放器不支持播放")
+                    onPressed: transport.holding = true
+                    onReleased: transport.holding = false
+                    onCanceled: transport.holding = false
                     onClicked: root.backend.togglePlayback()
                 }
                 IconButton {
+                    id: nextButton
                     objectName: "nextTrackButton"
                     text: "下一首"
                     icon.source: "qrc:/icons/next.svg"
                     enabled: root.backend.canGoNext && !root.backend.transportPending
                     unavailableReason: root.backend.transportHint || "播放器不支持下一首"
+                    onPressed: transport.holding = true
+                    onReleased: transport.holding = false
+                    onCanceled: transport.holding = false
                     onClicked: root.backend.nextTrack()
                 }
             }
@@ -449,25 +484,30 @@ ApplicationWindow {
                 }
             }
         }
-        ColumnLayout {
+        Label {
+            id: footerStatus
+            objectName: "footerStatus"
+            readonly property string fullStatus: [root.backend.transportStatus, root.backend.syncStatus, root.backend.seekStatus, root.backend.status, root.backend.canSeek ? "" : root.backend.seekHint].filter(function (message, index, messages) {
+                return message.length > 0 && messages.indexOf(message) === index;
+            }).join(" · ")
             Layout.fillWidth: true
-            spacing: 4
-            Label {
-                text: root.backend.transportStatus || root.backend.syncStatus || root.backend.seekStatus || root.backend.status
-                textFormat: Text.PlainText
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-                color: root.backend.transportStatus.length || root.backend.syncStatus.length || root.backend.seekStatus.length ? "#edbb82" : "#b9c4d0"
-                font.pixelSize: 12
-            }
-            Label {
-                text: root.backend.seekHint
-                textFormat: Text.PlainText
-                visible: !root.backend.canSeek && text.length > 0
-                Layout.fillWidth: true
-                elide: Text.ElideRight
-                color: "#b9c4d0"
-                font.pixelSize: 12
+            Layout.minimumHeight: 20
+            Layout.preferredHeight: 20
+            Layout.maximumHeight: 20
+            text: fullStatus.replace(/\s+/g, " ").trim()
+            textFormat: Text.PlainText
+            wrapMode: Text.NoWrap
+            maximumLineCount: 1
+            elide: Text.ElideRight
+            verticalAlignment: Text.AlignVCenter
+            color: root.backend.transportStatus.length || root.backend.syncStatus.length || root.backend.seekStatus.length ? "#edbb82" : "#b9c4d0"
+            font.pixelSize: 12
+            ToolTip.visible: statusHover.hovered
+            ToolTip.delay: 650
+            ToolTip.text: fullStatus
+            HoverHandler {
+                id: statusHover
+                blocking: false
             }
         }
     }

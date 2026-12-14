@@ -150,7 +150,21 @@ class WindowPresentationTests : public QObject {
         auto *view = root->findChild<QQuickItem *>(QStringLiteral("lyricList"));
         auto *settings = root->findChild<QObject *>(QStringLiteral("lyricsSettingsDialog"));
         QVERIFY(play && previous && next && settingsButton && search && view && settings);
+        auto *transport = root->findChild<QQuickItem *>(QStringLiteral("playbackControls"));
+        auto *proximity = root->findChild<QQuickItem *>(QStringLiteral("transportProximityArea"));
+        QVERIFY(transport && proximity);
+        const qreal lyricHeight = view->height();
+        QTest::mouseMove(window, QPoint(5, 5));
+        QTRY_COMPARE(transport->opacity(), 0.0);
+        // Approach without touching a button: the transparent region remains hoverable.
+        QTest::mouseMove(window, proximity->mapToScene(QPointF(proximity->width() / 2, 15)).toPoint());
+        QTRY_COMPARE(transport->opacity(), 1.0);
+        QCOMPARE(view->height(), lyricHeight);
+        QTest::mouseMove(window, QPoint(5, 5));
+        QTRY_COMPARE(transport->opacity(), 0.0);
+        QCOMPARE(view->height(), lyricHeight);
         auto click = [window](QQuickItem *item) {
+            QTest::mouseMove(window, item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
             QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                               item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
         };
@@ -176,6 +190,39 @@ class WindowPresentationTests : public QObject {
         QTest::keyClick(window, Qt::Key_Space);
         QCOMPARE(requests.last().first().value<TransportRequest>().action, TransportAction::Pause);
         facade.completeTransport(requests.last().first().value<TransportRequest>(), true, {});
+        // Actual Tab navigation reaches an opacity-zero action and reveals the row.
+        window->contentItem()->forceActiveFocus();
+        QTest::mouseMove(window, QPoint(5, 5));
+        QTRY_COMPARE(transport->opacity(), 0.0);
+        for (int i = 0; i < 20 && !previous->hasActiveFocus(); ++i)
+            QTest::keyClick(window, Qt::Key_Tab);
+        QVERIFY(previous->hasActiveFocus());
+        QTRY_COMPARE(transport->opacity(), 1.0);
+        QTest::qWait(220);
+        QCOMPARE(transport->opacity(), 1.0);
+        for (int i = 0; i < 3; ++i)
+            QTest::keyClick(window, Qt::Key_Tab);
+        QVERIFY(search->hasActiveFocus());
+        QTRY_COMPARE(transport->opacity(), 0.0);
+        // A held pointer press survives leaving the reveal area until release.
+        const QPoint previousPoint = previous->mapToScene(QPointF(20, 22)).toPoint();
+        QTest::mouseMove(window, previousPoint);
+        QTRY_COMPARE(transport->opacity(), 1.0);
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, previousPoint);
+        QTest::mouseMove(window, QPoint(5, 5));
+        QTest::qWait(220);
+        QCOMPARE(transport->opacity(), 1.0);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, QPoint(5, 5));
+        QTRY_COMPARE(transport->opacity(), 0.0);
+        QTest::mouseMove(window, previousPoint);
+        QTRY_COMPARE(transport->opacity(), 1.0);
+        click(previous);
+        QVERIFY(facade.transportPending());
+        facade.completeTransport(requests.last().first().value<TransportRequest>(), true, {});
+        QTest::qWait(220);
+        QCOMPARE(transport->opacity(), 1.0);
+        QTest::mouseMove(window, QPoint(5, 5));
+        QTRY_COMPARE(transport->opacity(), 0.0);
         click(search);
         QTRY_VERIFY(root->property("correctionOpen").toBool());
         root->setProperty("correctionOpen", false);
@@ -190,11 +237,72 @@ class WindowPresentationTests : public QObject {
         facade.setShowPlaybackControls(false);
         QTRY_VERIFY(!play->isVisible());
         QTRY_VERIFY(view->height() >= before + 50);
+        QTest::mouseMove(window, proximity->mapToScene(QPointF(proximity->width() / 2, 15)).toPoint());
+        QVERIFY(!play->isVisible());
         QVERIFY(!visibility->property("checked").toBool());
         facade.setShowPlaybackControls(true);
         QTRY_VERIFY(play->isVisible());
         selector.remove(player.serviceName);
         QTRY_VERIFY(!play->isEnabled() && !previous->isEnabled() && !next->isEnabled());
+    }
+    void footerStatusKeepsOneRowAcrossCapabilitiesTracksAndErrors() {
+        QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-footer-status-XXXXXX"));
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temporary.path());
+        PlayerSelector selector;
+        LyricsController controller({});
+        AppFacade facade(&selector, &controller);
+        PlayerSnapshot player;
+        player.serviceName = QStringLiteral("org.mpris.MediaPlayer2.footerFixture");
+        player.uniqueOwner = QStringLiteral(":footer-fixture");
+        player.connectionGeneration = 1;
+        player.state = PlaybackState::Paused;
+        player.trackId = QStringLiteral("/track/one");
+        player.canControl = player.canPlay = player.canPause = player.canSeek = true;
+        selector.upsert(player);
+        controller.importDocument(LyricParser::parse(QStringLiteral("[00:00.00]First\n[00:05.00]Second")));
+        QQmlEngine engine;
+        QQmlComponent component(&engine, QUrl::fromLocalFile(QStringLiteral(APP_QML_DIR "/Main.qml")));
+        std::unique_ptr<QObject> root(component.createWithInitialProperties(
+            {{"backend", QVariant::fromValue(&facade)}, {"width", 640}, {"height", 400}}));
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto *window = qobject_cast<QQuickWindow *>(root.get());
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto *status = root->findChild<QQuickItem *>(QStringLiteral("footerStatus"));
+        auto *view = root->findChild<QQuickItem *>(QStringLiteral("lyricList"));
+        QVERIFY(status && view);
+        QTRY_VERIFY(facade.canSeek());
+        const qreal lyricHeight = view->height();
+        QCOMPARE(status->height(), 20.0);
+        for (bool canSeek : {false, true, false}) {
+            player.canSeek = canSeek;
+            selector.upsert(player);
+            QTRY_COMPARE(facade.canSeek(), canSeek);
+            QCOMPARE(status->height(), 20.0);
+            QCOMPARE(view->height(), lyricHeight);
+            QCOMPARE(status->property("lineCount").toInt(), 1);
+            if (!canSeek)
+                QVERIFY(status->property("text").toString().contains(facade.seekHint()));
+        }
+        player.trackId = QStringLiteral("/track/two");
+        selector.upsert(player);
+        QSignalSpy requests(&facade, &AppFacade::transportRequested);
+        facade.togglePlayback();
+        QCOMPARE(requests.count(), 1);
+        const QString error = QStringLiteral("播放失败\n请重试\r\n") + QString(200, u'错') + QChar(0x2028);
+        facade.completeTransport(requests.first().first().value<TransportRequest>(), false, error);
+        QTRY_VERIFY(status->property("text").toString().startsWith(QStringLiteral("播放失败 请重试")));
+        const auto text = status->property("text").toString();
+        QVERIFY(!text.contains(u'\n') && !text.contains(u'\r') && !text.contains(QChar(0x2028)));
+        QVERIFY(status->property("fullStatus").toString().contains(error));
+        QVERIFY(status->property("fullStatus").toString().contains(facade.status()));
+        QCOMPARE(status->property("lineCount").toInt(), 1);
+        QTRY_VERIFY(status->property("truncated").toBool());
+        QCOMPARE(status->height(), 20.0);
+        QCOMPARE(view->height(), lyricHeight);
+        selector.remove(player.serviceName);
+        QTRY_VERIFY(status->property("text").toString().contains(facade.seekHint()));
+        QCOMPARE(status->height(), 20.0);
+        QCOMPARE(view->height(), lyricHeight);
     }
     void settingsWheelReachesPlacementAfterChangingTabs() {
         QTemporaryDir temporary(QStringLiteral("/tmp/lyrics-settings-scroll-XXXXXX"));

@@ -43,9 +43,14 @@ unknown progress is shown as synchronization unavailable.
 
 The bottom playback controls send previous, play/pause and next commands to the
 selected player. Unsupported actions are disabled; playback state follows the
-player's observations. **通用 → 显示播放控制** shows or hides the row and remembers
-the choice across restarts; the default is visible. Hiding it does not stop
-playback or lyric synchronization.
+player's observations. Controls fade out until the pointer approaches their
+bottom-center area; keyboard focus also reveals them. Their space stays reserved
+so lyrics do not jump on hover. **通用 → 显示播放控制** enables this behavior by
+default, remembers the choice and can disable the row entirely. Neither fading
+nor disabling it stops playback or lyric synchronization.
+
+The bottom lyric-source/status area always uses one fixed-height line, including
+while switching songs. Long messages are elided; hover shows the complete text.
 
 QQ Music and NetEase are both searched automatically. Continuous title, artist,
 album, duration and version evidence ranks the candidates. When the player title

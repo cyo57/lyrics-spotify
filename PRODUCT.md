@@ -34,8 +34,9 @@ timeline. Cached/imported lyrics and durable manual choices work across restarts
   synchronized with settings. The overlay does not take keyboard focus or reserve
   work area.
 - Previous, play/pause and next control the selected external player when its
-  advertised capabilities permit. The main transport row defaults to visible;
-  Settings → General remembers its visibility and contains player selection.
+  advertised capabilities permit. The main transport row is enabled by default,
+  automatically fading out until pointer proximity or keyboard focus reveals it.
+  Settings → General remembers its enabled preference and contains player selection.
 - Clicking timed lyrics can request an observed player seek; manual browsing
   suspends automatic following. Main's close action exits the application.
 - Lyrics, song metadata and candidate text are literal content, including angle
@@ -65,7 +66,9 @@ preset available to adopt the new typography. Desktop appearance stays separate.
 The subsequent player-controls revision approved on2026-10-30 moves player
 selection into General settings and uses magnifier/gear entry icons. Optional
 transport controls sit at the bottom; observed player state determines their
-icons and capability-aware availability. Saved visibility survives restart.
+icons and capability-aware availability. Saved enablement survives restart.
+Transport fades without changing lyric geometry; the source/status area stays
+one fixed-height line even during song transitions, with hover text for overflow.
 
 F20–F21 adds one-pass horizontal reveal for long desktop rows, with complete-text
 priority, chosen typography and two physical rows preserved. Hovering/dragging

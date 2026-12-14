@@ -287,8 +287,12 @@ The empty player header is removed. The lower dock groups desktop display/lock
 at the left and search/settings icons at the right, with transport centered and
 status below. At widths≥880, its three transport buttons share a44px dock. Below
 880, visible transport occupies a separate centered row above the44px action row,
-with8px separation:96px total. Hiding transport removes that extra52px compact
-space immediately; wide controls continue to share the existing dock.
+with8px separation:96px total. Disabling transport in settings removes that
+extra52px compact space immediately; automatic fading reserves its geometry.
+Wide controls continue to share the existing dock. The source/status footer is
+one20px-high, non-wrapping line through song and capability changes. Combine
+secondary hints inline, normalize embedded newlines, elide overflow and expose
+the complete message on hover.
 
 In wide mode, song-column width is `min(400, readingBody.width * 0.38)`. The cover
 square is bounded by both that width and
@@ -382,8 +386,15 @@ Playing state, never a click or method acknowledgement. Each action requires the
 selected player's corresponding advertised capability and CanControl. Pending
 commands disable duplicates; missing/unsupported players show disabled controls
 with explanatory descriptions/hints. Failures appear in the status area. The
-General “显示播放控制” preference defaults on and persists; hiding controls
-does not change playback or lyric synchronization.
+General “显示播放控制” preference defaults on and persists. Enabled transport
+automatically fades out when idle and appears as the pointer approaches the
+bottom-center controls. A centered proximity region is at most360px wide and
+144px high, starting72px above the buttons; opacity uses180ms OutCubic easing.
+Keyboard focus and pressing a button keep it revealed;
+invisible buttons remain keyboard-reachable. Pointer proximity only changes
+opacity, preserving lyric geometry, and does not intercept lyric gestures.
+Disabling the preference removes the controls entirely. Neither operation
+changes playback or lyric synchronization.
 
 ### Player selector and desktop quick toggles
 
