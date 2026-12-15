@@ -39,8 +39,8 @@ source_name="lyric-linux-$project_version"
 # An explicit source allowlist avoids including task state, caches or dist/.
 tar -czf "$work_dir/$source_name.tar.gz" \
     --transform="s,^,$source_name/," -C "$repo_root" \
-    CMakeLists.txt cmake src qml resources licenses tests \
-    README.md THIRD_PARTY.md .clang-format packaging scripts
+    CMakeLists.txt cmake src qml resources licenses tests docs \
+    LICENSE README.md README.zh-CN.md THIRD_PARTY.md .clang-format packaging scripts
 source_checksum=$(sha256sum "$work_dir/$source_name.tar.gz")
 source_checksum=${source_checksum%% *}
 sed "s/@SOURCE_SHA256@/$source_checksum/" "$recipe" > "$work_dir/PKGBUILD"

@@ -4,8 +4,8 @@ pkgver=0.1.0
 pkgrel=1
 pkgdesc='Native Qt lyrics companion and Wayland desktop overlay'
 arch=('x86_64' 'aarch64')
-# The original application has no declared license. Do not infer one from
-# dependencies or the adapted components; their notices are installed by CMake.
+license=('GPL-3.0-only')
+# Third-party notices are installed by CMake under /usr/share/doc/lyric-linux.
 depends=(
     'gcc-libs' 'glibc'
     # qt6-declarative includes the QtQuick.Dialogs and QtQuick.Effects runtime modules.
