@@ -90,7 +90,10 @@ include(CTest)
 # does not share the Linux rpath mechanism.
 function(lyric_add_test)
     cmake_parse_arguments(ARG "" "NAME;COMMAND" "" ${ARGN})
-    add_test(NAME ${ARG_NAME} COMMAND ${ARG_COMMAND})
+    set(test_log "${CMAKE_CURRENT_BINARY_DIR}/test-${ARG_NAME}.log")
+    add_test(NAME ${ARG_NAME}
+        COMMAND ${CMAKE_COMMAND} "-DTEST_EXE=$<TARGET_FILE:${ARG_COMMAND}>" "-DOUT=${test_log}"
+                -P "${CMAKE_SOURCE_DIR}/cmake/RunTest.cmake")
     if(WIN32)
         if(NOT DEFINED ENV{WINDIR})
             set(ENV{WINDIR} "C:/Windows")
