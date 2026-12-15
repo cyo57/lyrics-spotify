@@ -208,6 +208,16 @@ if(BUILD_TESTING)
     qt_add_executable(test_controller_storage tests/integration/test_controller_storage.cpp)
     target_link_libraries(test_controller_storage PRIVATE lyric_controller Qt6::Test)
     lyric_add_test(NAME controller_storage COMMAND test_controller_storage)
+    if(WIN32)
+        # qt_add_executable defaults Windows targets to the GUI subsystem, which
+        # detaches stdout/stderr; tests must write their results to CTest's pipes.
+        foreach(test_target test_core test_winmedia test_facade test_appearance test_windowpresentation
+                             test_overlaypresentation test_controller_storage test_provider test_storage)
+            if(TARGET ${test_target})
+                set_target_properties(${test_target} PROPERTIES WIN32_EXECUTABLE OFF)
+            endif()
+        endforeach()
+    endif()
 endif()
 foreach(target lyric-linux test_facade test_windowpresentation test_overlaypresentation)
     if(TARGET ${target})

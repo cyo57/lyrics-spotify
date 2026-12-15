@@ -307,7 +307,7 @@ built inside the target distribution so their runtime dependencies match:
 sudo apt-get install -y build-essential cmake ninja-build pkg-config dpkg-dev file \
   qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-wayland-dev \
   liblayershellqtinterface-dev libwayland-dev libopencc-dev libssl-dev zlib1g-dev \
-  libgl1-mesa-dev dbus dbus-x11 fonts-dejavu-core
+  libgl1-mesa-dev dbus dbus-x11 fonts-dejavu-core libqt6sql6-sqlite
 cmake -S . -B build-deb -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
   -DBUILD_TESTING=OFF -DCPACK_GENERATOR=DEB
 cmake --build build-deb --parallel
