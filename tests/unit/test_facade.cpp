@@ -1168,6 +1168,7 @@ class FacadeTests : public QObject {
         auto *second = root->findChild<QQuickItem *>(QStringLiteral("overlaySecondLine"));
         QVERIFY(window && current && second);
         window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
         QSignalSpy presentation(&facade, &AppFacade::overlayPresentationChanged);
         QSignalSpy windowPresentation(&facade, &AppFacade::windowPresentationChanged);
         const QString generation = facade.desktopGeneration();
@@ -1179,9 +1180,11 @@ class FacadeTests : public QObject {
         QCOMPARE(presentation.count(), 1);
         QVERIFY(presentation.takeFirst().at(0).toBool());
         QVERIFY(root->property("handoffRunning").toBool());
-        QTest::qWait(40);
+        // QML animations advance on rendered frames; wait for the first frame of
+        // the handoff instead of assuming it arrives within a fixed delay.
+        QTRY_VERIFY_WITH_TIMEOUT(root->property("handoffProgress").toReal() > 0, 1500);
+        QVERIFY(root->property("handoffRunning").toBool());
         QVERIFY(second->y() > 0);
-        QVERIFY(root->property("handoffProgress").toReal() > 0);
         facade.windowStyle()->setFontSize(40);
         QVERIFY(root->property("handoffRunning").toBool());
         windowPresentation.clear();
@@ -1301,13 +1304,15 @@ class FacadeTests : public QObject {
         auto *incoming = root->findChild<QQuickItem *>(QStringLiteral("overlayIncomingOriginal"));
         QVERIFY(window && current && second && incoming);
         window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
         QTest::qWait(40);
         const int height = window->height();
         const qreal stride = second->y();
         p.state = PlaybackState::Playing;
         facade.setSnapshot(p, true);
         QTRY_VERIFY(root->property("handoffRunning").toBool());
-        QTest::qWait(40);
+        QTRY_VERIFY_WITH_TIMEOUT(root->property("handoffProgress").toReal() > 0, 1500);
+        QVERIFY(root->property("handoffRunning").toBool());
         facade.windowStyle()->setFontSize(42);
         facade.windowStyle()->setActiveColor(QColor("#123456"));
         facade.windowStyle()->setTranslationVisible(false);

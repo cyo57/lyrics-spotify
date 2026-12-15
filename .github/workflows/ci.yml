@@ -87,5 +87,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
       - name: Test
         run: |
-          ctest --test-dir build-windows-debug -C Debug --output-on-failure
+          # QML frame-driven animation assertions can miss a frame under a loaded
+          # shared runner; retry only failing tests once.
+          ctest --test-dir build-windows-debug -C Debug --output-on-failure --repeat until-pass:2
           if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }

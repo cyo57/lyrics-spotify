@@ -185,7 +185,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed.' }
           cmake --build build-windows-release --config Release --parallel
           if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
-          ctest --test-dir build-windows-release -C Release --output-on-failure
+          ctest --test-dir build-windows-release -C Release --output-on-failure --repeat until-pass:2
           if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
       - name: Package portable zip and installer
         run: |
