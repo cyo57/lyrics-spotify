@@ -148,15 +148,20 @@ target_link_libraries(lyric-linux PRIVATE lyric_controller lyric_providers Qt6::
 if(WIN32)
     target_link_libraries(lyric-linux PRIVATE dwmapi shell32)
     set_target_properties(lyric-linux PROPERTIES OUTPUT_NAME lyric-windows WIN32_EXECUTABLE ON)
+    set(LYRIC_ICON_PATH "${CMAKE_CURRENT_SOURCE_DIR}/resources/lyric-linux.ico")
+    configure_file(resources/lyric-windows.rc.in "${CMAKE_CURRENT_BINARY_DIR}/lyric-windows.rc" @ONLY)
+    target_sources(lyric-linux PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/lyric-windows.rc")
+    set_source_files_properties("${CMAKE_CURRENT_BINARY_DIR}/lyric-windows.rc" PROPERTIES OBJECT_DEPENDS "${LYRIC_ICON_PATH}")
 endif()
 target_include_directories(lyric-linux PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src/app)
 lyric_enable_warnings(lyric-linux)
 
 if(WIN32)
-    # Windows distribution is produced by scripts/build-windows-package.ps1 (windeployqt + zip).
+    # Windows distribution is produced by scripts/build-windows-package.ps1 (windeployqt + zip + installer).
 else()
     install(TARGETS lyric-linux RUNTIME DESTINATION bin)
     include(cmake/Install.cmake)
+    include(cmake/Packaging.cmake)
 endif()
 
 if(BUILD_TESTING)

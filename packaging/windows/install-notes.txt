@@ -1,0 +1,18 @@
+Lyric Windows
+
+Lyric Windows shows synchronized lyrics for the song playing in an external
+player that publishes to the Windows system media controls (SMTC), such as QQ
+Music, NetEase Cloud Music, Spotify or a browser.
+
+Files are installed into this folder and can be started as:
+  lyric-windows.exe             - main window
+  lyric-windows.exe --overlay   - start with desktop lyrics shown
+
+The installer creates Start menu shortcuts and an uninstaller. User settings,
+the lyrics library and caches stay in your AppData folders and are not removed
+when you uninstall the application.
+
+This package is not code-signed. If Windows SmartScreen warns on first launch,
+choose "More info" and "Run anyway".
+
+Source code and license information: https://github.com/cyo57/lyrics-spotify
