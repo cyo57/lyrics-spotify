@@ -51,6 +51,7 @@ Every release includes `SHA256SUMS.txt` for verification.
 | Windows 11 x64 | `lyric-windows-<version>-setup.exe` | Installer with Start menu shortcuts and uninstaller |
 | Windows 11 x64 | `lyric-windows-<version>-win64.zip` | Portable — extract and run `lyric-windows.exe` |
 | Arch / CachyOS | `lyric-linux-<version>-1-x86_64.pkg.tar.zst` | pacman package |
+| Arch / CachyOS (debug) | `lyric-linux-debug-<version>-1-x86_64.pkg.tar.zst` | Optional detached debug symbols for the pacman package |
 | Debian testing/sid | `lyric-linux_<version>_amd64.deb` | Built for Qt 6.8+ and LayerShellQt 6.6+ |
 | Fedora | `lyric-linux-<version>-1.x86_64.rpm` | RPM package |
 

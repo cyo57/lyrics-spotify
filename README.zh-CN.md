@@ -40,6 +40,7 @@
 | Windows 11 x64 | `lyric-windows-<version>-setup.exe` | 安装版：开始菜单快捷方式与卸载程序 |
 | Windows 11 x64 | `lyric-windows-<version>-win64.zip` | 便携版：解压后直接运行 `lyric-windows.exe` |
 | Arch / CachyOS | `lyric-linux-<version>-1-x86_64.pkg.tar.zst` | pacman 包 |
+| Arch / CachyOS（调试符号） | `lyric-linux-debug-<version>-1-x86_64.pkg.tar.zst` | 可选的 pacman 分离调试符号包 |
 | Debian testing/sid | `lyric-linux_<version>_amd64.deb` | 基于 Qt 6.8+ 与 LayerShellQt 6.6+ 构建 |
 | Fedora | `lyric-linux-<version>-1.x86_64.rpm` | RPM 包 |
 

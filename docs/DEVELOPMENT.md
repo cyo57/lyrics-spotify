@@ -371,7 +371,9 @@ GitHub Actions workflows live in `.github/workflows/`:
 `CMakeLists.txt` holds the single source of truth for the version. A release tag
 must be `v<version>` and `packaging/arch/PKGBUILD`'s `pkgver` must match; the
 packaging scripts already check the latter. To cut a release, bump the version,
-commit, tag `v<version>` and push the tag.
+commit, tag `v<version>` and push the tag. The Arch job uses makepkg's default
+debug split, so it also uploads `lyric-linux-debug-<version>-1-x86_64.pkg.tar.zst`
+alongside the regular pacman package.
 
 Runtime libraries and OpenCC conversion data must be installed on Linux;
 Windows packages bundle Qt (windeployqt), OpenCC data and the license texts.
