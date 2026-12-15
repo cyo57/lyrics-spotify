@@ -199,10 +199,21 @@ jobs:
           $p = Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$install",'/GROUP=LyricTest' -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Installer failed with exit code $($p.ExitCode)" }
           if (-not (Test-Path "$install\lyric-windows.exe")) { throw 'Installed executable missing.' }
-          & "$install\lyric-windows.exe" --diagnostic --quit-after 1500
-          if ($LASTEXITCODE -ne 0) { throw 'Installed app smoke test failed.' }
+          # Run the installed copy without the build-machine Qt environment to prove
+          # the deployed tree is self-contained.
+          $oldPath = $env:PATH
+          $env:PATH = "$env:SystemRoot\system32;$env:SystemRoot"
+          Remove-Item Env:QT_PLUGIN_PATH -ErrorAction SilentlyContinue
+          Remove-Item Env:QML2_IMPORT_PATH -ErrorAction SilentlyContinue
+          $app = Start-Process -FilePath "$install\lyric-windows.exe" -ArgumentList '--diagnostic','--quit-after','2500' -Wait -PassThru
+          $appExit = $app.ExitCode
+          $env:PATH = $oldPath
+          if ($appExit -ne 0) { throw "Installed app smoke test failed with exit code $appExit" }
           $uninstaller = Get-ChildItem "$install\unins*.exe" | Select-Object -First 1
           Start-Process -FilePath $uninstaller.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait | Out-Null
+          # The uninstaller relaunches itself from a temporary copy; wait for removal.
+          $deadline = (Get-Date).AddSeconds(30)
+          while ((Test-Path "$install\lyric-windows.exe") -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 500 }
           if (Test-Path "$install\lyric-windows.exe") { throw 'Uninstaller did not remove the application.' }
       - uses: actions/upload-artifact@v4
         with:
