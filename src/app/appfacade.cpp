@@ -420,9 +420,8 @@ AppFacade::DesktopReveal AppFacade::projectDesktopReveal(std::optional<qint64> p
     // Integer span keeps the exact endpoint on MSVC, where long double is double.
     qint64 span = 8000;
     if (end) {
-        span = start < 0 && *end > std::numeric_limits<qint64>::max() + start
-                   ? std::numeric_limits<qint64>::max()
-                   : *end - start;
+        span = start < 0 && *end > std::numeric_limits<qint64>::max() + start ? std::numeric_limits<qint64>::max()
+                                                                              : *end - start;
     }
     result.durationMs = span;
     if (m_desktop.retained) {
@@ -454,9 +453,9 @@ QVariantList AppFacade::players() const {
                                 {QStringLiteral("service"), player.serviceName}});
     }
     if (!m_selector->manualService().isEmpty() && !manualPresent)
-        list.append(QVariantMap{{QStringLiteral("name"),
-                                 playerDisplayName(m_selector->manualService()) + QStringLiteral("（等待连接）")},
-                                {QStringLiteral("service"), m_selector->manualService()}});
+        list.append(QVariantMap{
+            {QStringLiteral("name"), playerDisplayName(m_selector->manualService()) + QStringLiteral("（等待连接）")},
+            {QStringLiteral("service"), m_selector->manualService()}});
     return list;
 }
 int AppFacade::selectedPlayerIndex() const {
@@ -485,10 +484,8 @@ void AppFacade::selectPlayer(const QString &service) {
         // Windows SMTC services are opaque AUMIDs, so accept an existing session
         // instead of a fixed prefix; arbitrary strings stay rejected.
         const auto known = m_selector->players();
-        const bool present =
-            std::any_of(known.cbegin(), known.cend(), [&service](const auto &player) {
-                return player.serviceName == service;
-            });
+        const bool present = std::any_of(known.cbegin(), known.cend(),
+                                         [&service](const auto &player) { return player.serviceName == service; });
         if (!present)
             return;
     }

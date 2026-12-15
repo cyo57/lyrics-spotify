@@ -2,13 +2,13 @@
 #include "desktop/overlaycontroller.h"
 #include "lyrics/lyricparser.h"
 #include <QAccessible>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSettings>
-#include <QDir>
 #include <QTemporaryDir>
 #include <QWheelEvent>
 #include <QtTest>

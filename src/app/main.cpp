@@ -102,7 +102,8 @@ int main(int argc, char **argv) {
     QObject::connect(&facade, &Lyrics::AppFacade::recalibrationRequested, media.get(),
                      &Lyrics::MediaSessionBackend::recalibrate);
     QObject::connect(&facade, &Lyrics::AppFacade::seekRequested, media.get(), &Lyrics::MediaSessionBackend::seekTo);
-    QObject::connect(media.get(), &Lyrics::MediaSessionBackend::seekFinished, &facade, &Lyrics::AppFacade::completeSeek);
+    QObject::connect(media.get(), &Lyrics::MediaSessionBackend::seekFinished, &facade,
+                     &Lyrics::AppFacade::completeSeek);
     QObject::connect(&facade, &Lyrics::AppFacade::transportRequested, media.get(),
                      &Lyrics::MediaSessionBackend::sendTransport);
     QObject::connect(media.get(), &Lyrics::MediaSessionBackend::transportFinished, &facade,

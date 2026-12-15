@@ -368,8 +368,7 @@ class CoreTests : public QObject {
     }
     void playerNamesCoverMprisAndSmtcSources() {
         QCOMPARE(playerDisplayName(QStringLiteral("org.mpris.MediaPlayer2.spotify")), QStringLiteral("spotify"));
-        QCOMPARE(playerDisplayName(QStringLiteral("Tencent.QQMusic_8wekyb3d8bbwe!QQMusic")),
-                 QStringLiteral("QQMusic"));
+        QCOMPARE(playerDisplayName(QStringLiteral("Tencent.QQMusic_8wekyb3d8bbwe!QQMusic")), QStringLiteral("QQMusic"));
         QCOMPARE(playerDisplayName(QStringLiteral("cloudmusic.exe")), QStringLiteral("cloudmusic"));
         QCOMPARE(playerDisplayName(QString()), QString());
         QVERIFY(isSeekableTrackPath(QStringLiteral("/org/lyriclinux/smtc/0123456789ab")));

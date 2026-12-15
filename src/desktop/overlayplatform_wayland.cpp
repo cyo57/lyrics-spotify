@@ -46,9 +46,8 @@ class WaylandOverlayProbe final : public OverlayPlatformProbe {
             auto *self = static_cast<WaylandOverlayProbe *>(data);
             wl_callback_destroy(callback);
             self->m_sync = nullptr;
-            emit self->finished(self->m_advertised
-                                    ? QString()
-                                    : QStringLiteral("当前合成器未提供 Layer Shell，独立窗口仍可使用"));
+            emit self->finished(self->m_advertised ? QString()
+                                                   : QStringLiteral("当前合成器未提供 Layer Shell，独立窗口仍可使用"));
         }};
         wl_callback_add_listener(m_sync, &callbackListener, this);
         wl_display_flush(m_display);

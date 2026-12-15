@@ -1,11 +1,11 @@
 #include "app/appfacade.h"
 #include "lyrics/lyricparser.h"
+#include <QDir>
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QSettings>
-#include <QDir>
 #include <QTemporaryDir>
 #include <QtTest>
 #include <memory>

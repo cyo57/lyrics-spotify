@@ -10,8 +10,7 @@ class WindowsOverlayProbe final : public OverlayPlatformProbe {
     void start() override {
         // Win32 always provides a top-most transparent tool window; defer so the
         // constructing controller finishes wiring before any rebuild.
-        QMetaObject::invokeMethod(
-            this, [this] { emit finished(QString()); }, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(this, [this] { emit finished(QString()); }, Qt::QueuedConnection);
     }
 };
 } // namespace

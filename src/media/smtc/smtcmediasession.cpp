@@ -171,7 +171,8 @@ class SmtcWorker final : public QObject {
     void applyPlaybackInfo(SessionEntry &entry);
     void applyTimeline(SessionEntry &entry);
     void refreshMediaProperties(const QString &service);
-    void applyMediaProperties(const QString &service, const GlobalSystemMediaTransportControlsSessionMediaProperties &properties);
+    void applyMediaProperties(const QString &service,
+                              const GlobalSystemMediaTransportControlsSessionMediaProperties &properties);
     void loadArtwork(const QString &service, const QString &key, const wss::IRandomAccessStreamReference &reference);
     void publish(SessionEntry &entry);
     void evaluateSeek(SessionEntry &entry);
@@ -235,8 +236,7 @@ void SmtcWorker::startManager() {
                     [this, manager] {
                         m_manager = manager;
                         m_managerToken = m_manager.SessionsChanged([this](auto const &, auto const &) {
-                            QMetaObject::invokeMethod(
-                                this, [this] { sessionsChanged(); }, Qt::QueuedConnection);
+                            QMetaObject::invokeMethod(this, [this] { sessionsChanged(); }, Qt::QueuedConnection);
                         });
                         sessionsChanged();
                         m_poll.start();
@@ -332,8 +332,7 @@ void SmtcWorker::refresh(const QString &service) {
 
 void SmtcWorker::applyPlaybackInfo(SessionEntry &entry) {
     const auto info = entry.session.GetPlaybackInfo();
-    const PlaybackState state =
-        info ? mapPlaybackState(info.PlaybackStatus()) : PlaybackState::Stopped;
+    const PlaybackState state = info ? mapPlaybackState(info.PlaybackStatus()) : PlaybackState::Stopped;
     wmc::GlobalSystemMediaTransportControlsSessionPlaybackControls controls{nullptr};
     if (info)
         controls = info.Controls();
@@ -380,8 +379,7 @@ void SmtcWorker::applyTimeline(SessionEntry &entry) {
         entry.metadata.durationMs = duration;
         entry.positionDirty = true;
     }
-    const bool changed =
-        entry.positionDirty || !entry.lastTimelinePositionMs || *entry.lastTimelinePositionMs != rawMs;
+    const bool changed = entry.positionDirty || !entry.lastTimelinePositionMs || *entry.lastTimelinePositionMs != rawMs;
     if (!changed)
         return;
     entry.positionDirty = false;
@@ -681,29 +679,30 @@ void SmtcWorker::transport(const QString &service, const TransportRequest &reque
     entry.latestTransportRequest = request.requestId;
     entry.pendingTransport = request;
     try {
-        operation.Completed([this, service, request](const wf::IAsyncOperation<bool> &completed, wf::AsyncStatus status) {
-            bool success = false;
-            if (status == wf::AsyncStatus::Completed) {
-                try {
-                    success = completed.GetResults();
-                } catch (const winrt::hresult_error &) {
+        operation.Completed(
+            [this, service, request](const wf::IAsyncOperation<bool> &completed, wf::AsyncStatus status) {
+                bool success = false;
+                if (status == wf::AsyncStatus::Completed) {
+                    try {
+                        success = completed.GetResults();
+                    } catch (const winrt::hresult_error &) {
+                    }
                 }
-            }
-            QMetaObject::invokeMethod(
-                this,
-                [this, service, request, success] {
-                    auto it = m_sessions.find(service);
-                    if (it == m_sessions.end() || !it->pendingTransport || *it->pendingTransport != request)
-                        return;
-                    it->pendingTransport.reset();
-                    if (success)
-                        refresh(service);
-                    emit transportFinished(request, success,
-                                           success ? QString()
-                                                   : QStringLiteral("播放器拒绝或未响应操作，请检查播放器后重试"));
-                },
-                Qt::QueuedConnection);
-        });
+                QMetaObject::invokeMethod(
+                    this,
+                    [this, service, request, success] {
+                        auto it = m_sessions.find(service);
+                        if (it == m_sessions.end() || !it->pendingTransport || *it->pendingTransport != request)
+                            return;
+                        it->pendingTransport.reset();
+                        if (success)
+                            refresh(service);
+                        emit transportFinished(request, success,
+                                               success ? QString()
+                                                       : QStringLiteral("播放器拒绝或未响应操作，请检查播放器后重试"));
+                    },
+                    Qt::QueuedConnection);
+            });
     } catch (const winrt::hresult_error &) {
         entry.pendingTransport.reset();
         emit transportFinished(request, false, QStringLiteral("播放器拒绝或未响应操作，请检查播放器后重试"));
@@ -764,14 +763,14 @@ void SmtcMediaSession::recalibrate() {
 void SmtcMediaSession::seekTo(const SeekRequest &request) {
     const auto selected = m_selector->selected();
     if (!selected || request.uniqueOwner != selected->uniqueOwner ||
-        request.connectionGeneration != selected->connectionGeneration ||
-        request.trackEpoch != selected->trackEpoch || request.clockGeneration != selected->clockGeneration) {
+        request.connectionGeneration != selected->connectionGeneration || request.trackEpoch != selected->trackEpoch ||
+        request.clockGeneration != selected->clockGeneration) {
         emit seekFinished(request, false, QStringLiteral("播放器或歌曲已改变，请重新点击歌词"));
         return;
     }
     const QString service = selected->serviceName;
-    QMetaObject::invokeMethod(m_worker, [this, service, request] { m_worker->seek(service, request); },
-                              Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        m_worker, [this, service, request] { m_worker->seek(service, request); }, Qt::QueuedConnection);
 }
 
 void SmtcMediaSession::sendTransport(const TransportRequest &request) {
@@ -784,8 +783,8 @@ void SmtcMediaSession::sendTransport(const TransportRequest &request) {
         return;
     }
     const QString service = selected->serviceName;
-    QMetaObject::invokeMethod(m_worker, [this, service, request] { m_worker->transport(service, request); },
-                              Qt::QueuedConnection);
+    QMetaObject::invokeMethod(
+        m_worker, [this, service, request] { m_worker->transport(service, request); }, Qt::QueuedConnection);
 }
 } // namespace Lyrics
 
