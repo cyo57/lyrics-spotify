@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: "Linux (Arch) - build, tests, lint"
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install git
+        run: pacman -Sy --noconfirm git
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed cmake ninja pkgconf clang \
+            qt6-base qt6-declarative qt6-wayland qt6-svg layer-shell-qt wayland \
+            opencc openssl zlib dbus ttf-dejavu
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Test
+        run: |
+          mkdir -p /tmp/lyric-state/config /tmp/lyric-state/data /tmp/lyric-state/cache
+          XDG_CONFIG_HOME=/tmp/lyric-state/config \
+          XDG_DATA_HOME=/tmp/lyric-state/data \
+          XDG_CACHE_HOME=/tmp/lyric-state/cache \
+          QT_QPA_PLATFORM=offscreen \
+            dbus-run-session -- ctest --test-dir build --output-on-failure
+      - name: QML lint
+        run: cmake --build build --target all_qmllint
+      - name: Format check
+        run: cmake --build build --target format-check
+
+  windows:
+    name: "Windows 11 x64 - build, tests"
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VCPKG_BINARY_SOURCES: 'clear;files,C:\vcpkg-cache,readwrite'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: 'win64_msvc2022_64'
+          modules: 'qtimageformats'
+          cache: true
+      - name: Cache vcpkg binary packages
+        uses: actions/cache@v4
+        with:
+          path: C:\vcpkg-cache
+          key: vcpkg-${{ runner.os }}-static-md-opencc-zlib-openssl-v1
+      - name: Locate vcpkg and install libraries
+        run: |
+          $vcpkg = if ($env:VCPKG_ROOT) { $env:VCPKG_ROOT } elseif ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { 'C:\vcpkg' }
+          if (-not (Test-Path "$vcpkg\vcpkg.exe")) { throw "vcpkg not found under $vcpkg" }
+          & "$vcpkg\vcpkg.exe" install opencc:x64-windows-static-md zlib:x64-windows-static-md openssl:x64-windows-static-md --clean-after-build
+          if ($LASTEXITCODE -ne 0) { throw 'vcpkg install failed.' }
+          "LYRIC_VCPKG_ROOT=$vcpkg" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Configure
+        run: |
+          cmake -S . -B build-windows-debug -G "Visual Studio 17 2022" -A x64 `
+            "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:LYRIC_VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            "-DVCPKG_TARGET_TRIPLET=x64-windows-static-md" `
+            -DBUILD_TESTING=ON -DLYRIC_WITH_OPENCC=ON
+          if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed.' }
+      - name: Build
+        run: |
+          cmake --build build-windows-debug --config Debug --parallel
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+      - name: Test
+        run: |
+          ctest --test-dir build-windows-debug -C Debug --output-on-failure
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }

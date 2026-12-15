@@ -1,0 +1,242 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    name: Verify version and tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read version
+        id: read
+        run: |
+          version=$(sed -nE 's/^project\(LyricLinux VERSION ([0-9.]+) LANGUAGES CXX\)$/\1/p' CMakeLists.txt)
+          pkgver=$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)
+          echo "CMake version=$version, PKGBUILD pkgver=$pkgver, ref=${GITHUB_REF_TYPE}:${GITHUB_REF_NAME}"
+          test -n "$version"
+          test "$version" = "$pkgver"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then test "v$version" = "$GITHUB_REF_NAME"; fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  pacman:
+    name: Linux package (pacman, Arch)
+    needs: version
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install git
+        run: pacman -Sy --noconfirm git
+      - uses: actions/checkout@v4
+      - name: Build, test and smoke-test pacman package
+        run: |
+          pacman -Syu --noconfirm
+          pacman -S --noconfirm --needed cmake ninja pkgconf fakeroot \
+            qt6-base qt6-declarative qt6-wayland qt6-svg layer-shell-qt wayland \
+            opencc openssl zlib dbus ttf-dejavu
+          id builder >/dev/null 2>&1 || useradd -m builder
+          rm -rf /home/builder/lyric-linux
+          cp -a "$GITHUB_WORKSPACE" /home/builder/lyric-linux
+          chown -R builder:builder /home/builder/lyric-linux
+          su builder -c "cd /home/builder/lyric-linux && CMAKE_BUILD_PARALLEL_LEVEL=$(nproc) ./scripts/build-arch-package.sh -f"
+          mkdir -p dist
+          cp /home/builder/lyric-linux/dist/*.pkg.tar.zst dist/
+          ls -l dist
+          pacman -U --noconfirm dist/*.pkg.tar.zst
+          mkdir -p /tmp/lyric-state/config /tmp/lyric-state/data /tmp/lyric-state/cache
+          XDG_CONFIG_HOME=/tmp/lyric-state/config XDG_DATA_HOME=/tmp/lyric-state/data \
+          XDG_CACHE_HOME=/tmp/lyric-state/cache QT_QPA_PLATFORM=offscreen \
+            lyric-linux --diagnostic --quit-after 1200
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacman
+          path: dist/*.pkg.tar.zst
+          if-no-files-found: error
+
+  deb:
+    name: Linux package (deb, Debian testing)
+    needs: version
+    runs-on: ubuntu-latest
+    container: debian:testing
+    steps:
+      - name: Prepare
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates
+      - uses: actions/checkout@v4
+      - name: Build, test and smoke-test deb package
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get install -y --no-install-recommends build-essential cmake ninja-build pkg-config dpkg-dev file \
+            qt6-base-dev qt6-declarative-dev qt6-svg-dev qt6-wayland-dev \
+            liblayershellqtinterface-dev libwayland-dev libopencc-dev libssl-dev zlib1g-dev \
+            libgl1-mesa-dev dbus dbus-x11 fonts-dejavu-core
+          cmake -S . -B build-deb -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+            -DBUILD_TESTING=ON -DCPACK_GENERATOR=DEB
+          cmake --build build-deb --parallel
+          mkdir -p /tmp/lyric-state/config /tmp/lyric-state/data /tmp/lyric-state/cache
+          XDG_CONFIG_HOME=/tmp/lyric-state/config XDG_DATA_HOME=/tmp/lyric-state/data \
+          XDG_CACHE_HOME=/tmp/lyric-state/cache QT_QPA_PLATFORM=offscreen \
+            dbus-run-session -- ctest --test-dir build-deb --output-on-failure
+          cmake --build build-deb --target package
+          mkdir -p dist
+          mv build-deb/lyric-linux_*_amd64.deb dist/
+          ls -l dist
+          dpkg-deb -I dist/lyric-linux_*_amd64.deb
+          apt-get install -y ./dist/lyric-linux_*_amd64.deb
+          XDG_CONFIG_HOME=/tmp/lyric-state/config XDG_DATA_HOME=/tmp/lyric-state/data \
+          XDG_CACHE_HOME=/tmp/lyric-state/cache QT_QPA_PLATFORM=offscreen \
+            lyric-linux --diagnostic --quit-after 1200
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: dist/*.deb
+          if-no-files-found: error
+
+  rpm:
+    name: Linux package (rpm, Fedora)
+    needs: version
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - name: Prepare
+        run: dnf install -y git
+      - uses: actions/checkout@v4
+      - name: Build, test and smoke-test rpm package
+        run: |
+          dnf install -y --setopt=install_weak_deps=False gcc-c++ cmake ninja-build pkgconf-pkg-config rpm-build \
+            qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtsvg-devel qt6-qtwayland-devel \
+            layer-shell-qt-devel wayland-devel opencc-devel openssl-devel zlib-devel \
+            mesa-libGL-devel dbus dbus-tools dejavu-sans-fonts
+          dnf install -y dbus-x11 || true
+          cmake -S . -B build-rpm -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+            -DBUILD_TESTING=ON -DCPACK_GENERATOR=RPM
+          cmake --build build-rpm --parallel
+          mkdir -p /tmp/lyric-state/config /tmp/lyric-state/data /tmp/lyric-state/cache
+          XDG_CONFIG_HOME=/tmp/lyric-state/config XDG_DATA_HOME=/tmp/lyric-state/data \
+          XDG_CACHE_HOME=/tmp/lyric-state/cache QT_QPA_PLATFORM=offscreen \
+            dbus-run-session -- ctest --test-dir build-rpm --output-on-failure
+          cmake --build build-rpm --target package
+          mkdir -p dist
+          mv build-rpm/lyric-linux-*.x86_64.rpm dist/
+          ls -l dist
+          rpm -qp --requires dist/lyric-linux-*.x86_64.rpm | head -40
+          dnf install -y dist/lyric-linux-*.x86_64.rpm
+          XDG_CONFIG_HOME=/tmp/lyric-state/config XDG_DATA_HOME=/tmp/lyric-state/data \
+          XDG_CACHE_HOME=/tmp/lyric-state/cache QT_QPA_PLATFORM=offscreen \
+            lyric-linux --diagnostic --quit-after 1200
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm
+          path: dist/*.rpm
+          if-no-files-found: error
+
+  windows:
+    name: Windows 11 x64 (installer + portable)
+    needs: version
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VCPKG_BINARY_SOURCES: 'clear;files,C:\vcpkg-cache,readwrite'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: 'win64_msvc2022_64'
+          modules: 'qtimageformats'
+          cache: true
+      - name: Cache vcpkg binary packages
+        uses: actions/cache@v4
+        with:
+          path: C:\vcpkg-cache
+          key: vcpkg-${{ runner.os }}-static-md-opencc-zlib-openssl-v1
+      - name: Locate vcpkg and install libraries
+        run: |
+          $vcpkg = if ($env:VCPKG_ROOT) { $env:VCPKG_ROOT } elseif ($env:VCPKG_INSTALLATION_ROOT) { $env:VCPKG_INSTALLATION_ROOT } else { 'C:\vcpkg' }
+          if (-not (Test-Path "$vcpkg\vcpkg.exe")) { throw "vcpkg not found under $vcpkg" }
+          & "$vcpkg\vcpkg.exe" install opencc:x64-windows-static-md zlib:x64-windows-static-md openssl:x64-windows-static-md --clean-after-build
+          if ($LASTEXITCODE -ne 0) { throw 'vcpkg install failed.' }
+          "LYRIC_VCPKG_ROOT=$vcpkg" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Build Release and run tests
+        run: |
+          cmake -S . -B build-windows-release -G "Visual Studio 17 2022" -A x64 `
+            "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR" `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:LYRIC_VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            "-DVCPKG_TARGET_TRIPLET=x64-windows-static-md" `
+            -DBUILD_TESTING=ON -DLYRIC_WITH_OPENCC=ON
+          if ($LASTEXITCODE -ne 0) { throw 'CMake configure failed.' }
+          cmake --build build-windows-release --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
+          ctest --test-dir build-windows-release -C Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
+      - name: Package portable zip and installer
+        run: |
+          $env:LYRIC_QT_DIR = $env:QT_ROOT_DIR
+          ./scripts/build-windows-package.ps1 -Configuration Release -SkipBuild -RequireInstaller
+          if (-not (Test-Path "dist/lyric-windows-*-setup.exe")) { throw 'Installer missing.' }
+      - name: Smoke-test the installer
+        run: |
+          $install = 'C:\lyric-install-test'
+          $setup = Get-ChildItem dist/lyric-windows-*-setup.exe | Select-Object -First 1
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=$install",'/GROUP=LyricTest' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installer failed with exit code $($p.ExitCode)" }
+          if (-not (Test-Path "$install\lyric-windows.exe")) { throw 'Installed executable missing.' }
+          & "$install\lyric-windows.exe" --diagnostic --quit-after 1500
+          if ($LASTEXITCODE -ne 0) { throw 'Installed app smoke test failed.' }
+          $uninstaller = Get-ChildItem "$install\unins*.exe" | Select-Object -First 1
+          Start-Process -FilePath $uninstaller.FullName -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait | Out-Null
+          if (Test-Path "$install\lyric-windows.exe") { throw 'Uninstaller did not remove the application.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/lyric-windows-*-setup.exe
+            dist/lyric-windows-*-win64.zip
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: [version, pacman, deb, rpm, windows]
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Create checksums
+        run: |
+          cd artifacts
+          ls -l
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          mapfile -t files < <(find artifacts -maxdepth 1 -type f | sort)
+          printf 'Uploading %s files\n' "${#files[@]}"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$TAG" "${files[@]}" --repo "$GITHUB_REPOSITORY" --title "Lyric $TAG" --generate-notes
+          fi
