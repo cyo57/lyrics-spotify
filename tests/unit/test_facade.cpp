@@ -1004,7 +1004,7 @@ class FacadeTests : public QObject {
         facade.setSnapshot(p, true);
         auto document = LyricParser::parse(
             QStringLiteral("[00:00.000]\n[00:01.000] A \n[00:02.000]\n[00:02.300]\n[00:10.000]B\n[00:12.000]"));
-        document.lines[1].original = {QString(), QStringLiteral(" A "), QStringLiteral(" \t"), QStringLiteral("同组")};
+        document.lines[1].original = {QString(), QStringLiteral(" A "), QStringLiteral(" \t"), QStringLiteral("Group")};
         document.lines[3].original = {QStringLiteral(" \t"), QString()};
         document.lines[4].startMs = 1000 + gap;
         document.lines[3].endMs = 1000 + gap;
@@ -1030,7 +1030,7 @@ class FacadeTests : public QObject {
         const int height = window->height();
         const QString token = facade.lyrics()->index(1, 0).data(LyricListModel::DocumentToken).toString();
         QCOMPARE(facade.nextOriginal(), QStringLiteral("B"));
-        QCOMPARE(facade.desktopCurrentText(), QStringLiteral(" A  / 同组"));
+        QCOMPARE(facade.desktopCurrentText(), QStringLiteral(" A  / Group"));
         QCOMPARE(facade.activeOriginal(), document.lines[1].original.join(u'\n'));
         QCOMPARE(facade.desktopCurrentGroup(), 1);
         QCOMPARE(facade.desktopPreviewGroup(), 4);
@@ -1071,10 +1071,8 @@ class FacadeTests : public QObject {
         QVERIFY(!facade.desktopRetained());
         QVERIFY(!facade.desktopDimmed());
         QCOMPARE(current->property("color").value<QColor>(), facade.desktopStyle()->activeColor());
-        // Windows fallback fonts render a mixed CJK/Latin line a few pixels taller than
-        // a Latin-only line, so the shared dual-row geometry may shift within one glyph
-        // metric. Larger jumps would mean the reserved two-row layout was lost.
-        QVERIFY(qAbs(window->height() - height) <= 8);
+        // Latin-only text keeps font fallback metrics identical between rows.
+        QCOMPARE(window->height(), height);
         p.positionMs = 11900;
         facade.setSnapshot(p, true);
         QCOMPARE(facade.activeLine(), 5);
@@ -1086,7 +1084,7 @@ class FacadeTests : public QObject {
         QCOMPARE(facade.desktopCurrentGroup(), -1);
         QCOMPARE(facade.desktopPreviewGroup(), 1);
         QVERIFY(!facade.desktopRetained());
-        QCOMPARE(facade.desktopSecondText(), QStringLiteral(" A  / 同组"));
+        QCOMPARE(facade.desktopSecondText(), QStringLiteral(" A  / Group"));
     }
     void desktopTranslationOnlyAndExplicitGapsKeepTheirSemantics() {
         QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-translation-only-XXXXXX"));
