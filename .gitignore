@@ -20,3 +20,12 @@ node_modules/
 .env
 .env.*
 !.env.example
+
+# Internal development tooling kept outside the public repository
+/.trellis/
+/.agents/
+/.opencode/
+/.impeccable/
+/.codex/
+/AGENTS.md
+CMakeUserPresets.json
