@@ -133,7 +133,7 @@ lyric_enable_warnings(lyric_core)
 add_subdirectory(src/providers)
 add_subdirectory(src/storage)
 add_library(lyric_controller STATIC src/lyrics/lyricscontroller.h src/lyrics/lyricscontroller.cpp)
-target_link_libraries(lyric_controller PUBLIC lyric_core lyric_storage)
+target_link_libraries(lyric_controller PUBLIC lyric_core lyric_storage Qt6::Concurrent)
 lyric_enable_warnings(lyric_controller)
 
 qt_add_executable(lyric-linux src/app/main.cpp src/desktop/overlaycontroller.h src/desktop/overlaycontroller.cpp

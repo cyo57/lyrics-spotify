@@ -38,6 +38,11 @@ bool isSeekableTrackPath(const QString &trackId) {
     return pattern.match(trackId).hasMatch() && trackId != QStringLiteral("/org/mpris/MediaPlayer2/TrackList/NoTrack");
 }
 
+bool hasLiveTrack(const PlayerSnapshot &snapshot) {
+    return !snapshot.uniqueOwner.isEmpty() && !snapshot.metadata.title.trimmed().isEmpty() &&
+           snapshot.state != PlaybackState::Stopped;
+}
+
 QString playerDisplayName(const QString &serviceName) {
     if (serviceName.startsWith(QStringLiteral("org.mpris.MediaPlayer2.")))
         return serviceName.section(u'.', 3);

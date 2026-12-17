@@ -21,6 +21,18 @@ class LyricsController : public QObject {
     const LyricDocument &document() const {
         return m_document;
     }
+    // Metadata currently presented in both views. Preview uses the selected
+    // provider candidate; detached playback retains the last valid live track.
+    const TrackMetadata &displayMetadata() const {
+        return m_preview ? m_previewMetadata : m_player.metadata;
+    }
+    bool previewing() const {
+        return m_preview;
+    }
+    bool playerLive() const {
+        return m_live;
+    }
+    bool hasDisplayedTrack() const;
     const QVector<LyricCandidate> &candidates() const {
         return m_candidates;
     }
@@ -39,6 +51,7 @@ class LyricsController : public QObject {
     RequestContext context() const;
   signals:
     void documentChanged();
+    void displayMetadataChanged();
     void candidatesChanged();
     void statusChanged();
     void persistenceChanged();
@@ -46,11 +59,15 @@ class LyricsController : public QObject {
 
   private:
     void invalidate();
+    void resetTrackState();
     void lookup();
     void receiveLookup(const RequestContext &context, const LookupResult &result);
     void receiveWrite(const RequestContext &context, const WriteResult &result);
     RequestContext writeContext(StorageOperation operation);
     void search(const QString &keyword, bool manual, bool refreshCache = false);
+    void runSearch(const TrackMetadata &target, const QString &keyword, bool manual, bool refreshCache);
+    void startPreviewSearch(const QString &keyword);
+    void startPreviewImport(const QString &path);
     void receiveSearch(const RequestContext &context, const SearchResult &result);
     void receiveFetch(const RequestContext &context, const FetchResult &result);
     void finishSearch();
@@ -66,6 +83,12 @@ class LyricsController : public QObject {
     QVector<LyricsProvider *> m_providers;
     LyricsStore *m_store;
     PlayerSnapshot m_player;
+    TrackMetadata m_previewMetadata;
+    TrackMetadata m_previewSearchMetadata;
+    QString m_previewKeyword;
+    quint64 m_previewEpoch = 0;
+    bool m_preview = false;
+    bool m_live = false;
     quint64 m_revision = 0;
     quint64 m_request = 0;
     QHash<quint64, Source> m_searches;

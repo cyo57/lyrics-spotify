@@ -6,7 +6,10 @@
 #include "media/playbackclock.h"
 #include "media/playerselector.h"
 #include "providers/neteaseprovider.h"
+#include <QDir>
+#include <QFile>
 #include <QSignalSpy>
+#include <QTemporaryDir>
 #include <QtTest>
 #include <algorithm>
 
@@ -44,8 +47,10 @@ class FakeProvider : public LyricsProvider {
     Source source() const override {
         return m_source;
     }
-    void search(const TrackMetadata &, const QString &, const RequestContext &context) override {
+    void search(const TrackMetadata &target, const QString &keyword, const RequestContext &context) override {
         searches.append(context);
+        targets.append(target);
+        keywords.append(keyword);
     }
     void fetch(const LyricCandidate &candidate, const RequestContext &context) override {
         fetches.append(context);
@@ -57,6 +62,8 @@ class FakeProvider : public LyricsProvider {
     QVector<RequestContext> searches;
     QVector<RequestContext> fetches;
     QVector<LyricCandidate> fetchedCandidates;
+    QVector<TrackMetadata> targets;
+    QVector<QString> keywords;
     int cancellations = 0;
     Source m_source;
 };
@@ -815,6 +822,145 @@ class CoreTests : public QObject {
         emit provider.searchFinished(provider.searches.last(), {{first, distant}, {}});
         QCOMPARE(provider.fetches.size(), before);
         QVERIFY(controller.status().contains(QStringLiteral("请选择")));
+    }
+    void detachedPlayerRetainsLyricsUntilNewValidTrack() {
+        FakeProvider provider;
+        LyricsController controller({&provider});
+        auto a = player(QStringLiteral(":1.10"), 1, QStringLiteral("Retained Track"));
+        controller.setPlayer(a);
+        QCOMPARE(provider.searches.size(), 1);
+        emit provider.searchFinished(provider.searches.last(), {{candidate(a)}, {}});
+        QCOMPARE(provider.fetches.size(), 1);
+        emit provider.fetchFinished(provider.fetches.last(), document(QStringLiteral("retained fixture")));
+        QCOMPARE(controller.document().lines.first().original.first(), QStringLiteral("retained fixture"));
+        const int searchCount = provider.searches.size();
+        const int fetchCount = provider.fetches.size();
+        const int cancellations = provider.cancellations;
+
+        auto paused = a;
+        paused.state = PlaybackState::Paused;
+        controller.setPlayer(paused); // Normal pause keeps everything without a detached hint trigger.
+        QCOMPARE(controller.document().lines.first().original.first(), QStringLiteral("retained fixture"));
+        QVERIFY(controller.playerLive());
+        QCOMPARE(provider.searches.size(), searchCount);
+
+        auto stopped = a;
+        stopped.state = PlaybackState::Stopped;
+        controller.setPlayer(stopped);
+        QVERIFY(!controller.playerLive());
+        QCOMPARE(controller.document().lines.first().original.first(), QStringLiteral("retained fixture"));
+        QCOMPARE(controller.displayMetadata().title, QStringLiteral("Retained Track"));
+        QCOMPARE(provider.cancellations, cancellations);
+
+        controller.setPlayer(PlayerSnapshot{}); // Removed session.
+        QCOMPARE(controller.document().lines.first().original.first(), QStringLiteral("retained fixture"));
+        QCOMPARE(controller.displayMetadata().title, QStringLiteral("Retained Track"));
+        QCOMPARE(provider.searches.size(), searchCount);
+
+        auto incomplete = a;
+        incomplete.state = PlaybackState::Paused;
+        incomplete.metadata = {};
+        incomplete.trackEpoch = 2;
+        controller.setPlayer(incomplete); // Blank metadata while the session still exists.
+        QCOMPARE(controller.document().lines.first().original.first(), QStringLiteral("retained fixture"));
+        QCOMPARE(controller.displayMetadata().title, QStringLiteral("Retained Track"));
+        QCOMPARE(provider.fetches.size(), fetchCount);
+        QCOMPARE(provider.cancellations, cancellations);
+
+        auto returned = a;
+        returned.trackEpoch = 3; // Transient metadata/epoch churn for the same song.
+        controller.setPlayer(returned);
+        QVERIFY(controller.playerLive());
+        QCOMPARE(controller.document().lines.first().original.first(), QStringLiteral("retained fixture"));
+        QCOMPARE(provider.searches.size(), searchCount);
+        QCOMPARE(provider.cancellations, cancellations);
+
+        auto b = player(QStringLiteral(":1.10"), 4, QStringLiteral("Replacement Track"));
+        controller.setPlayer(b);
+        QVERIFY(controller.document().lines.isEmpty());
+        QCOMPARE(controller.displayMetadata().title, QStringLiteral("Replacement Track"));
+        QCOMPARE(provider.searches.size(), searchCount + 1);
+        QCOMPARE(provider.targets.last().title, QStringLiteral("Replacement Track"));
+    }
+    void previewSearchWorksWithoutPlayerAndExitsOnLiveTrack() {
+        FakeProvider provider;
+        LyricsController controller({&provider});
+        controller.manualSearch(QStringLiteral("   "));
+        QVERIFY(controller.status().contains(QStringLiteral("请输入")));
+        QVERIFY(provider.searches.isEmpty());
+
+        controller.manualSearch(QStringLiteral("稻香"));
+        QVERIFY(controller.previewing());
+        QVERIFY(!controller.playerLive());
+        QCOMPARE(provider.searches.size(), 1);
+        QCOMPARE(provider.keywords.last(), QStringLiteral("稻香"));
+        QVERIFY(controller.displayMetadata().title.isEmpty());
+        QVERIFY(provider.fetches.isEmpty());
+
+        LyricCandidate studio;
+        studio.source = Source::QQ;
+        studio.id = QStringLiteral("preview-studio");
+        studio.metadata.title = QStringLiteral("稻香");
+        studio.metadata.artists = {QStringLiteral("周杰伦")};
+        studio.metadata.durationMs = 223000;
+        studio.metadata.artUrl = QUrl(QStringLiteral("https://example.test/preview-cover.jpg"));
+        auto liveVersion = studio;
+        liveVersion.id = QStringLiteral("preview-live");
+        liveVersion.metadata.title = QStringLiteral("稻香 (Live)");
+        emit provider.searchFinished(provider.searches.last(), {{studio, liveVersion}, {}});
+        QCOMPARE(controller.candidates().size(), 2);
+        QVERIFY(provider.fetches.isEmpty()); // Manual preview never auto-selects.
+        QVERIFY(controller.status().contains(QStringLiteral("预览")));
+        int studioIndex = -1;
+        int liveIndex = -1;
+        for (int i = 0; i < controller.candidates().size(); ++i) {
+            if (controller.candidates().at(i).id == studio.id)
+                studioIndex = i;
+            else if (controller.candidates().at(i).id == liveVersion.id)
+                liveIndex = i;
+        }
+        QVERIFY(studioIndex >= 0 && liveIndex >= 0);
+        controller.chooseCandidate(studioIndex);
+        QCOMPARE(provider.fetches.size(), 1);
+        const auto staleFetch = provider.fetches.last();
+        controller.chooseCandidate(liveIndex);
+        QCOMPARE(provider.fetches.size(), 2);
+        emit provider.fetchFinished(staleFetch, document(QStringLiteral("stale preview")));
+        QVERIFY(controller.document().lines.isEmpty());
+        emit provider.fetchFinished(provider.fetches.last(), document(QStringLiteral("preview fixture")));
+        QCOMPARE(controller.document().lines.first().original.first(), QStringLiteral("preview fixture"));
+        QCOMPARE(controller.displayMetadata().title, liveVersion.metadata.title);
+        QCOMPARE(controller.displayMetadata().artists, liveVersion.metadata.artists);
+        QCOMPARE(controller.displayMetadata().artUrl, liveVersion.metadata.artUrl);
+        QVERIFY(controller.status().startsWith(QStringLiteral("歌词预览")));
+
+        const auto liveTrack = player(QStringLiteral(":1.10"), 1, QStringLiteral("Live Track"));
+        controller.setPlayer(liveTrack);
+        QVERIFY(!controller.previewing());
+        QVERIFY(controller.playerLive());
+        QVERIFY(controller.document().lines.isEmpty());
+        QCOMPARE(controller.displayMetadata().title, QStringLiteral("Live Track"));
+        QCOMPARE(provider.searches.size(), 2);
+        QCOMPARE(provider.targets.last().title, QStringLiteral("Live Track"));
+    }
+    void previewImportsLocalLrcWithoutPlayerOrPersistence() {
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-preview-import-XXXXXX"));
+        QVERIFY(temporary.isValid());
+        const QString path = temporary.filePath(QStringLiteral("Synthetic Preview.lrc"));
+        QFile file(path);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("[00:00.00]imported preview line\n[00:03.00]second preview line");
+        file.close();
+        FakeProvider provider;
+        LyricsController controller({&provider});
+        controller.importFile(path);
+        QVERIFY(controller.previewing());
+        QVERIFY(!controller.persistenceStatus().contains(QStringLiteral("保存")));
+        QTRY_COMPARE(controller.document().lines.size(), 2);
+        QCOMPARE(controller.document().lines.first().original.first(), QStringLiteral("imported preview line"));
+        QCOMPARE(controller.displayMetadata().title, QStringLiteral("Synthetic Preview"));
+        QVERIFY(controller.status().startsWith(QStringLiteral("歌词预览")));
+        QVERIFY(controller.persistenceStatus().isEmpty());
     }
 };
 QTEST_GUILESS_MAIN(CoreTests)

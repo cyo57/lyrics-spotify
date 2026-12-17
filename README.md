@@ -112,8 +112,11 @@ lyrics stay in your home directory.
 - **Choose a player** — **Settings → General** (gear icon) lists active players.
   Automatic mode keeps the currently playing player until a switch is needed.
 - **Find or fix lyrics** — the magnifier button (**查找歌词** / Search) opens
-  manual search, local LRC import and song correction. The status line at the
-  bottom of the window shows the lyric source; hover it for the full message.
+  manual search, local LRC import and song correction. Search, candidate
+  selection and LRC import also work without a player as a transient lyric
+  preview. The status line at the bottom of the window shows the lyric source
+  and keeps a small detached-player hint while retained lyrics remain visible;
+  hover it for the full message.
 - **Playback controls** — previous, play/pause and next fade in when the pointer
   approaches the bottom-center controls or when focused by keyboard. They can
   be disabled in **Settings → General**.

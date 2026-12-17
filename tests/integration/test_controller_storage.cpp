@@ -612,6 +612,37 @@ class ControllerStorageTests : public QObject {
             QVERIFY(controller.document().lines.isEmpty());
         }
     }
+    void previewSearchNeverBindsOrCachesPlayerStorage() {
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-controller-preview-XXXXXX"));
+        QVERIFY(temporary.isValid());
+        const StoragePaths paths{temporary.path() + QStringLiteral("/library"),
+                                 temporary.path() + QStringLiteral("/cache")};
+        LyricsStore store(paths);
+        DelayedProvider provider;
+        LyricsController controller({&provider}, &store);
+        controller.manualSearch(QStringLiteral("Preview Query"));
+        QVERIFY(controller.previewing());
+        QCOMPARE(provider.searches.size(), 1);
+        QVERIFY(provider.fetches.isEmpty());
+        LyricCandidate c;
+        c.source = Source::QQ;
+        c.id = QStringLiteral("preview-store-id");
+        c.metadata.title = QStringLiteral("Preview Query");
+        c.metadata.artists = {QStringLiteral("Preview Artist")};
+        emit provider.searchFinished(provider.searches.last(), {{c}, {}});
+        QVERIFY(provider.fetches.isEmpty());
+        controller.chooseCandidate(0);
+        QCOMPARE(provider.fetches.size(), 1);
+        emit provider.fetchFinished(provider.fetches.last(), lyrics(QStringLiteral("preview storage fixture"), c));
+        QCOMPARE(controller.document().lines.first().original.first(), QStringLiteral("preview storage fixture"));
+        controller.setAdvance(500);
+        QCOMPARE(controller.advanceMs(), 500);
+        QTest::qWait(80);
+        const auto stored = storedLyrics(store, c.metadata);
+        QVERIFY(!stored.binding);
+        QVERIFY(!stored.document);
+        QVERIFY(controller.persistenceStatus().isEmpty());
+    }
     void staleImportCommitCannotReplaceNextTrack() {
         QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-controller-race-XXXXXX"));
         const StoragePaths paths{temporary.path() + QStringLiteral("/library"),

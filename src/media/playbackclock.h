@@ -8,6 +8,7 @@ class PlaybackClock {
     explicit PlaybackClock(std::function<qint64()> now = {}, std::function<qint64()> wallNow = {});
     void update(const PlayerSnapshot &snapshot, bool calibrated);
     void invalidate();
+    void freeze();
     bool observeGap();
     std::optional<qint64> positionMs() const;
     bool synchronized() const {

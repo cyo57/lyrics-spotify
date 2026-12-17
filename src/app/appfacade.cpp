@@ -82,6 +82,18 @@ AppFacade::AppFacade(PlayerSelector *selector, LyricsController *controller, QOb
         tick(false, true);
         emit stateChanged();
         emit seekChanged();
+        updatePlayerNotice();
+    });
+    connect(controller, &LyricsController::displayMetadataChanged, this, [this] {
+        invalidateSeek();
+        const QUrl nextArtwork = artwork();
+        if (nextArtwork != m_displayedArtwork) {
+            m_displayedArtwork = nextArtwork;
+            resetArtworkPalette();
+        }
+        updatePlayerNotice();
+        emit playerChanged();
+        emit seekChanged();
     });
     m_tick.setInterval(TimingPolicy::displayIntervalMs);
     connect(&m_tick, &QTimer::timeout, this, [this] { tick(); });
@@ -95,6 +107,12 @@ void AppFacade::attachOverlay(OverlayController *overlay) {
     emit overlayChanged();
 }
 void AppFacade::setSnapshot(const PlayerSnapshot &snapshot, bool calibrated) {
+    // Blank metadata for an already displayed track is a transient detach, not
+    // a new playback position: keep the retained lyric line frozen.
+    const bool trackMetadataMissing = snapshot.metadata.title.trimmed().isEmpty() &&
+                                      !m_controller->displayMetadata().title.trimmed().isEmpty();
+    const bool timeline = !snapshot.uniqueOwner.isEmpty() && snapshot.state != PlaybackState::Stopped &&
+                          !trackMetadataMissing;
     const bool transportIdentityChanged = m_snapshot.serviceName != snapshot.serviceName ||
                                           m_snapshot.uniqueOwner != snapshot.uniqueOwner ||
                                           m_snapshot.connectionGeneration != snapshot.connectionGeneration ||
@@ -115,9 +133,12 @@ void AppFacade::setSnapshot(const PlayerSnapshot &snapshot, bool calibrated) {
         (m_pendingSeek && (!snapshot.canControl || !snapshot.canSeek)))
         invalidateSeek();
     const auto predictedPosition = m_clock.positionMs();
-    m_clock.update(snapshot, calibrated);
+    if (timeline)
+        m_clock.update(snapshot, calibrated);
+    else
+        m_clock.freeze();
     const auto calibratedPosition = m_clock.positionMs();
-    const bool correctedPosition = calibrated && predictedPosition && calibratedPosition &&
+    const bool correctedPosition = timeline && calibrated && predictedPosition && calibratedPosition &&
                                    qAbs(*predictedPosition - *calibratedPosition) > TimingPolicy::maximumDbusLatencyMs;
     const bool discontinuity = m_snapshot.uniqueOwner != snapshot.uniqueOwner ||
                                m_snapshot.connectionGeneration != snapshot.connectionGeneration ||
@@ -125,23 +146,34 @@ void AppFacade::setSnapshot(const PlayerSnapshot &snapshot, bool calibrated) {
                                m_snapshot.clockGeneration != snapshot.clockGeneration ||
                                m_snapshot.trackId != snapshot.trackId || m_snapshot.state != snapshot.state ||
                                m_snapshot.rate != snapshot.rate || correctedPosition;
-    const bool artworkChanged =
-        m_snapshot.metadata.artUrl != snapshot.metadata.artUrl || m_snapshot.uniqueOwner != snapshot.uniqueOwner ||
-        m_snapshot.trackEpoch != snapshot.trackEpoch ||
-        m_snapshot.connectionGeneration != snapshot.connectionGeneration || m_snapshot.trackId != snapshot.trackId;
     m_snapshot = snapshot;
-    if (artworkChanged)
-        resetArtworkPalette();
     m_controller->setPlayer(snapshot);
-    if (snapshot.state == PlaybackState::Playing)
+    if (timeline && snapshot.state == PlaybackState::Playing)
         m_tick.start();
     else
         m_tick.stop();
     tick(!discontinuity, discontinuity);
+    updatePlayerNotice();
     emit playerChanged();
     emit seekChanged();
     if (changedTransport)
         emit transportChanged();
+}
+QString AppFacade::playerNotice() const {
+    if (m_controller->previewing() || hasLiveTrack(m_snapshot))
+        return {};
+    if (m_controller->displayMetadata().title.trimmed().isEmpty())
+        return {};
+    if (m_snapshot.uniqueOwner.isEmpty() || m_snapshot.state == PlaybackState::Stopped)
+        return QStringLiteral("播放器已关闭，继续显示上次歌词");
+    return QStringLiteral("歌曲信息不完整，继续显示上次歌词");
+}
+void AppFacade::updatePlayerNotice() {
+    const QString notice = playerNotice();
+    if (notice == m_lastPlayerNotice)
+        return;
+    m_lastPlayerNotice = notice;
+    emit playerNoticeChanged();
 }
 QString AppFacade::transportHint() const {
     if (m_snapshot.uniqueOwner.isEmpty())
@@ -191,6 +223,8 @@ void AppFacade::setShowPlaybackControls(bool visible) {
 }
 
 QString AppFacade::seekHint() const {
+    if (m_controller->previewing())
+        return QStringLiteral("预览模式不支持点击跳播");
     if (m_snapshot.uniqueOwner.isEmpty())
         return QStringLiteral("等待播放器连接");
     if (!m_controller->document().plainText.isEmpty() || m_controller->document().lines.isEmpty())
@@ -230,8 +264,8 @@ void AppFacade::seekLyric(int row, const QString &documentToken) {
         return;
     }
     qint64 target = start <= adjustment ? 0 : start - adjustment;
-    if (m_snapshot.metadata.durationMs && *m_snapshot.metadata.durationMs > 0)
-        target = qMin(target, *m_snapshot.metadata.durationMs);
+    if (const auto duration = m_controller->displayMetadata().durationMs; duration && *duration > 0)
+        target = qMin(target, *duration);
     if (target > std::numeric_limits<qint64>::max() / 1000) {
         m_seekStatus = QStringLiteral("这句歌词的时间无效");
         emit seekChanged();
@@ -269,9 +303,11 @@ void AppFacade::tick(bool permitAdjacentProgress, bool forcePresentation, bool n
         emit recalibrationRequested();
     }
     const int previousLine = m_activeLine;
-    const auto position = m_clock.positionMs();
+    const bool previewing = m_controller->previewing();
+    const auto position = previewing ? std::optional<qint64>() : m_clock.positionMs();
+    const auto &displayMetadata = m_controller->displayMetadata();
     m_activeLine = position ? LyricParser::activeLine(m_controller->document(), *position, advanceMs()) : -1;
-    if (m_snapshot.metadata.durationMs && position && *position >= *m_snapshot.metadata.durationMs)
+    if (displayMetadata.durationMs && position && *position >= *displayMetadata.durationMs)
         m_activeLine = -1;
     const QString original = activeOriginal();
     const QString next = nextOriginal();
@@ -321,6 +357,8 @@ void AppFacade::invalidateSynchronization() {
     emit recalibrationRequested();
 }
 QString AppFacade::syncStatus() const {
+    if (m_controller->previewing())
+        return {};
     if (m_snapshot.uniqueOwner.isEmpty())
         return {};
     return m_clock.synchronized() ? QString() : QStringLiteral("播放器未提供可靠进度，同步不可用");
@@ -415,8 +453,9 @@ AppFacade::DesktopReveal AppFacade::projectDesktopReveal(std::optional<qint64> p
     // Raw groups include timed blanks: never use the nonblank preview as the reveal endpoint.
     if (group + 1 < lines.size())
         considerEnd(lines[group + 1].startMs);
-    if (m_snapshot.metadata.durationMs)
-        considerEnd(adjusted(*m_snapshot.metadata.durationMs));
+    const auto displayDuration = m_controller->displayMetadata().durationMs;
+    if (displayDuration)
+        considerEnd(adjusted(*displayDuration));
     // Integer span keeps the exact endpoint on MSVC, where long double is double.
     qint64 span = 8000;
     if (end) {

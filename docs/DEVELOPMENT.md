@@ -53,6 +53,12 @@ nor disabling it stops playback or lyric synchronization.
 
 The bottom lyric-source/status area always uses one fixed-height line, including
 while switching songs. Long messages are elided; hover shows the complete text.
+Stopping or closing a player (or a brief blank metadata sample while pausing)
+keeps the last valid song and lyrics visible with the line frozen and adds only
+a quiet detached-player notice to that same lower-left line. A genuinely new
+valid track, manual choice or preview replaces the display. Search, candidate
+preview and local LRC import also work with no player at all; preview content
+stays transient, sends no player controls, and never writes player bindings.
 
 QQ Music and NetEase are both searched automatically. Continuous title, artist,
 album, duration and version evidence ranks the candidates. When the player title

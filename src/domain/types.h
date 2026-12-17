@@ -128,6 +128,9 @@ struct FetchResult {
 };
 QString sourceName(Source source);
 bool isSeekableTrackPath(const QString &trackId);
+// A player snapshot that can drive lyric lookup/display. Paused still counts;
+// Stopped, removed sessions and blank metadata are transient detached states.
+bool hasLiveTrack(const PlayerSnapshot &snapshot);
 // Human-readable player name for both MPRIS service names and Windows SMTC
 // source app user model IDs. Never used as an identity key.
 QString playerDisplayName(const QString &serviceName);

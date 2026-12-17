@@ -68,12 +68,20 @@ QString extensionFor(const QByteArray &bytes) {
         return QStringLiteral(".gif");
     return QStringLiteral(".img");
 }
-PlaybackState mapPlaybackState(GlobalSystemMediaTransportControlsSessionPlaybackStatus status) {
+PlaybackState mapPlaybackState(GlobalSystemMediaTransportControlsSessionPlaybackStatus status, PlaybackState current) {
     switch (status) {
     case GlobalSystemMediaTransportControlsSessionPlaybackStatus::Playing:
         return PlaybackState::Playing;
     case GlobalSystemMediaTransportControlsSessionPlaybackStatus::Paused:
         return PlaybackState::Paused;
+    case GlobalSystemMediaTransportControlsSessionPlaybackStatus::Stopped:
+    case GlobalSystemMediaTransportControlsSessionPlaybackStatus::Closed:
+        return PlaybackState::Stopped;
+    // Changing/Opened can appear transiently while Spotify pauses or swaps
+    // sessions; session removal owns teardown, not a blank lyric state.
+    case GlobalSystemMediaTransportControlsSessionPlaybackStatus::Changing:
+    case GlobalSystemMediaTransportControlsSessionPlaybackStatus::Opened:
+        return current;
     default:
         return PlaybackState::Stopped;
     }
@@ -332,7 +340,7 @@ void SmtcWorker::refresh(const QString &service) {
 
 void SmtcWorker::applyPlaybackInfo(SessionEntry &entry) {
     const auto info = entry.session.GetPlaybackInfo();
-    const PlaybackState state = info ? mapPlaybackState(info.PlaybackStatus()) : PlaybackState::Stopped;
+    const PlaybackState state = info ? mapPlaybackState(info.PlaybackStatus(), entry.state) : entry.state;
     wmc::GlobalSystemMediaTransportControlsSessionPlaybackControls controls{nullptr};
     if (info)
         controls = info.Controls();
@@ -431,6 +439,11 @@ void SmtcWorker::applyMediaProperties(const QString &service,
     SessionEntry &entry = it.value();
     TrackMetadata metadata;
     metadata.title = toQString(properties.Title()).trimmed();
+    // Spotify and other SMTC apps may briefly publish empty properties while
+    // pausing; keep the last complete song identity instead of treating it as
+    // a new track with no lyrics.
+    if (metadata.title.isEmpty() && !entry.metadata.title.trimmed().isEmpty())
+        return;
     const QString artist = toQString(properties.Artist()).trimmed();
     if (!artist.isEmpty())
         metadata.artists = {artist};

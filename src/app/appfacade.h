@@ -38,6 +38,9 @@ class AppFacade : public QObject {
     Q_PROPERTY(QString title READ title NOTIFY playerChanged)
     Q_PROPERTY(QString artist READ artist NOTIFY playerChanged)
     Q_PROPERTY(QUrl artwork READ artwork NOTIFY playerChanged)
+    Q_PROPERTY(bool playerAvailable READ playerAvailable NOTIFY playerChanged)
+    Q_PROPERTY(bool previewing READ previewing NOTIFY playerChanged)
+    Q_PROPERTY(QString playerNotice READ playerNotice NOTIFY playerNoticeChanged)
     Q_PROPERTY(QString status READ status NOTIFY stateChanged)
     Q_PROPERTY(QString persistenceStatus READ persistenceStatus NOTIFY stateChanged)
     Q_PROPERTY(QString syncStatus READ syncStatus NOTIFY displayChanged)
@@ -133,14 +136,21 @@ class AppFacade : public QObject {
     void completeTransport(const Lyrics::TransportRequest &request, bool success, const QString &message);
     void invalidateSynchronization();
     QString title() const {
-        return m_snapshot.metadata.title;
+        return m_controller->displayMetadata().title;
     }
     QString artist() const {
-        return m_snapshot.metadata.artists.join(QStringLiteral(" / "));
+        return m_controller->displayMetadata().artists.join(QStringLiteral(" / "));
     }
     QUrl artwork() const {
-        return m_snapshot.metadata.artUrl;
+        return m_controller->displayMetadata().artUrl;
     }
+    bool playerAvailable() const {
+        return hasLiveTrack(m_snapshot) && !m_controller->previewing();
+    }
+    bool previewing() const {
+        return m_controller->previewing();
+    }
+    QString playerNotice() const;
     QString status() const {
         return m_controller->status();
     }
@@ -281,6 +291,7 @@ class AppFacade : public QObject {
     }
   signals:
     void playerChanged();
+    void playerNoticeChanged();
     void transportChanged();
     void playbackControlsChanged();
     void transportRequested(const Lyrics::TransportRequest &request);
@@ -325,8 +336,11 @@ class AppFacade : public QObject {
     DesktopPresentation projectDesktop() const;
     DesktopReveal projectDesktopReveal(std::optional<qint64> position) const;
     void tick(bool permitAdjacentProgress = true, bool forcePresentation = false, bool notifyWindow = true);
+    void updatePlayerNotice();
     void invalidateSeek();
     void requestTransport(TransportAction action);
+    QUrl m_displayedArtwork;
+    QString m_lastPlayerNotice;
     std::optional<TransportRequest> m_pendingTransport;
     quint64 m_nextTransportId = 0;
     quint64 m_transportSelectionRevision = 0;

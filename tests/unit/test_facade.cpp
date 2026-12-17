@@ -1,5 +1,6 @@
 #include "app/appfacade.h"
 #include "desktop/overlaycontroller.h"
+#include "domain/lyricsprovider.h"
 #include "lyrics/lyricparser.h"
 #include "media/timingpolicy.h"
 #include <QDir>
@@ -17,6 +18,25 @@
 #include <memory>
 
 using namespace Lyrics;
+class FacadePreviewProvider : public LyricsProvider {
+  public:
+    Source source() const override {
+        return Source::QQ;
+    }
+    void search(const TrackMetadata &, const QString &keyword, const RequestContext &context) override {
+        searches.append(context);
+        keywords.append(keyword);
+    }
+    void fetch(const LyricCandidate &candidate, const RequestContext &context) override {
+        fetches.append(context);
+        fetchedCandidates.append(candidate);
+    }
+    void cancelAll() override {}
+    QVector<RequestContext> searches;
+    QVector<RequestContext> fetches;
+    QVector<LyricCandidate> fetchedCandidates;
+    QStringList keywords;
+};
 class FacadeTests : public QObject {
     Q_OBJECT
   private slots:
@@ -102,6 +122,102 @@ class FacadeTests : public QObject {
         a.canControl = false;
         selector.upsert(a);
         QVERIFY(!facade.canGoNext() && !facade.canGoPrevious());
+    }
+    void detachedPlayerRetainsLyricsAndShowsNotice() {
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-detached-facade-XXXXXX"));
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temporary.path());
+        PlayerSelector selector;
+        LyricsController controller({});
+        AppFacade facade(&selector, &controller);
+        PlayerSnapshot p;
+        p.serviceName = QStringLiteral("org.mpris.MediaPlayer2.detachFixture");
+        p.uniqueOwner = QStringLiteral(":detach-fixture");
+        p.connectionGeneration = p.trackEpoch = 1;
+        p.metadata.title = QStringLiteral("Detach Fixture");
+        p.metadata.artists = {QStringLiteral("Synthetic Artist")};
+        p.metadata.durationMs = 60000;
+        p.state = PlaybackState::Paused;
+        p.positionMs = 2000;
+        facade.setSnapshot(p, true);
+        controller.importDocument(LyricParser::parse(QStringLiteral("[00:01.00]first line\n[00:05.00]second line")));
+        QCOMPARE(facade.activeLine(), 0);
+        QCOMPARE(facade.title(), QStringLiteral("Detach Fixture"));
+        QVERIFY(facade.playerAvailable());
+        QVERIFY(facade.playerNotice().isEmpty());
+
+        facade.setSnapshot(p, true); // Normal pause: no player-closed hint.
+        QVERIFY(facade.playerNotice().isEmpty());
+        QCOMPARE(facade.activeLine(), 0);
+
+        p.state = PlaybackState::Stopped;
+        facade.setSnapshot(p, true);
+        QVERIFY(!facade.playerAvailable());
+        QCOMPARE(facade.title(), QStringLiteral("Detach Fixture"));
+        QCOMPARE(facade.activeLine(), 0);
+        QCOMPARE(facade.lyrics()->rowCount(), 2);
+        QVERIFY(facade.playerNotice().contains(QStringLiteral("播放器已关闭")));
+
+        auto incomplete = p; // Screenshot-like transient blank metadata while session persists.
+        incomplete.state = PlaybackState::Paused;
+        incomplete.metadata = {};
+        incomplete.positionMs.reset();
+        facade.setSnapshot(incomplete, true);
+        QCOMPARE(facade.title(), QStringLiteral("Detach Fixture"));
+        QCOMPARE(facade.activeLine(), 0);
+        QVERIFY(facade.playerNotice().contains(QStringLiteral("歌曲信息不完整")));
+
+        facade.setSnapshot(PlayerSnapshot{}, false); // Session removed from selector.
+        QCOMPARE(facade.title(), QStringLiteral("Detach Fixture"));
+        QCOMPARE(facade.activeLine(), 0);
+        QCOMPARE(facade.lyrics()->rowCount(), 2);
+        QVERIFY(facade.playerNotice().contains(QStringLiteral("播放器已关闭")));
+
+        p.state = PlaybackState::Playing;
+        p.positionMs = 5500;
+        facade.setSnapshot(p, true);
+        QVERIFY(facade.playerNotice().isEmpty());
+        QVERIFY(facade.playerAvailable());
+        QCOMPARE(facade.activeLine(), 1);
+        QCOMPARE(facade.title(), QStringLiteral("Detach Fixture"));
+    }
+    void previewSearchPresentsCandidateWithoutPlayer() {
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-preview-facade-XXXXXX"));
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temporary.path());
+        qmlRegisterUncreatableType<AppFacade>("LyricLinux", 1, 0, "AppFacade", "Test-owned backend");
+        PlayerSelector selector;
+        FacadePreviewProvider provider;
+        LyricsController controller({&provider});
+        AppFacade facade(&selector, &controller);
+        QVERIFY(!facade.playerAvailable());
+        QVERIFY(!facade.previewing());
+        QVERIFY(facade.playerNotice().isEmpty());
+        facade.search(QStringLiteral("稻香"));
+        QVERIFY(facade.previewing());
+        QCOMPARE(provider.searches.size(), 1);
+        QCOMPARE(provider.keywords.last(), QStringLiteral("稻香"));
+        QVERIFY(provider.fetches.isEmpty());
+        LyricCandidate candidate;
+        candidate.source = Source::QQ;
+        candidate.id = QStringLiteral("facade-preview");
+        candidate.metadata.title = QStringLiteral("稻香");
+        candidate.metadata.artists = {QStringLiteral("周杰伦")};
+        candidate.metadata.artUrl = QUrl(QStringLiteral("https://example.test/facade-preview.jpg"));
+        emit provider.searchFinished(provider.searches.last(), {{candidate}, {}});
+        QVERIFY(provider.fetches.isEmpty());
+        facade.chooseCandidate(0);
+        QCOMPARE(provider.fetches.size(), 1);
+        FetchResult result;
+        result.document = LyricParser::parse(QStringLiteral("[00:00.00]preview facade lyrics"));
+        emit provider.fetchFinished(provider.fetches.last(), result);
+        QCOMPARE(facade.title(), QStringLiteral("稻香"));
+        QCOMPARE(facade.artist(), QStringLiteral("周杰伦"));
+        QCOMPARE(facade.artwork(), candidate.metadata.artUrl);
+        QCOMPARE(facade.lyrics()->rowCount(), 1);
+        QVERIFY(facade.playerNotice().isEmpty());
+        QVERIFY(!facade.canSeek());
+        QVERIFY(facade.seekHint().contains(QStringLiteral("预览")));
     }
     void playbackControlVisibilityValidatesPersistsAndReportsWriteFailure() {
         QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-controls-settings-XXXXXX"));

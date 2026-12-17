@@ -52,6 +52,12 @@ ApplicationWindow {
         settingsDialog.section = section;
         settingsDialog.open();
     }
+    function openSearch() {
+        root.correctionOpen = true;
+        Qt.callLater(function () {
+            searchField.forceActiveFocus();
+        });
+    }
     ArtworkAtmosphere {
         anchors.fill: parent
         primaryColor: root.backend.artworkColor
@@ -59,7 +65,7 @@ ApplicationWindow {
     }
     FileDialog {
         id: importDialog
-        title: "导入当前歌曲的歌词"
+        title: "导入 LRC 歌词"
         nameFilters: ["LRC 歌词 (*.lrc)", "文本歌词 (*.txt)"]
         onAccepted: root.backend.importLrc(selectedFile)
     }
@@ -152,7 +158,7 @@ ApplicationWindow {
                     }
                     Label {
                         width: parent.width
-                        text: root.backend.artist || "打开播放器，歌词会在这里出现"
+                        text: root.backend.artist || "打开播放器，或搜索歌词进行预览"
                         textFormat: Text.PlainText
                         color: "#b9c4d0"
                         font.pixelSize: 14
@@ -213,6 +219,7 @@ ApplicationWindow {
                         distance: Math.abs(index - root.backend.activeLine)
                         TapHandler {
                             objectName: "lyricTap" + lyricDelegate.index
+                            enabled: !root.backend.previewing
                             acceptedButtons: Qt.LeftButton
                             gesturePolicy: TapHandler.DragThreshold
                             onTapped: {
@@ -334,16 +341,16 @@ ApplicationWindow {
                     }
                     Label {
                         width: parent.width
-                        text: root.backend.title.length ? root.backend.status : "在播放器中播放歌曲，即可在这里阅读歌词。"
+                        text: root.backend.title.length ? root.backend.status : "在播放器中播放歌曲，或搜索歌词进行预览。"
                         textFormat: Text.PlainText
                         color: "#c8c8ce"
                         font.pixelSize: 14
                         wrapMode: Text.Wrap
                     }
                     QuietButton {
-                        text: "查找歌词"
-                        visible: root.backend.title.length > 0
-                        onClicked: root.correctionOpen = true
+                        objectName: "emptySearchButton"
+                        text: root.backend.title.length ? "查找歌词" : "搜索歌词"
+                        onClicked: root.openSearch()
                     }
                 }
                 ScrollView {
@@ -474,7 +481,12 @@ ApplicationWindow {
                     text: root.correctionOpen ? "返回歌词" : "查找歌词"
                     icon.source: "qrc:/icons/search.svg"
                     active: root.correctionOpen
-                    onClicked: root.correctionOpen = !root.correctionOpen
+                    onClicked: {
+                        if (root.correctionOpen)
+                            root.correctionOpen = false;
+                        else
+                            root.openSearch();
+                    }
                 }
                 IconButton {
                     objectName: "settingsButton"
@@ -487,7 +499,7 @@ ApplicationWindow {
         Label {
             id: footerStatus
             objectName: "footerStatus"
-            readonly property string fullStatus: [root.backend.transportStatus, root.backend.syncStatus, root.backend.seekStatus, root.backend.status, root.backend.canSeek ? "" : root.backend.seekHint].filter(function (message, index, messages) {
+            readonly property string fullStatus: [root.backend.playerNotice, root.backend.transportStatus, root.backend.syncStatus, root.backend.seekStatus, root.backend.status, root.backend.playerNotice.length || root.backend.canSeek ? "" : root.backend.seekHint].filter(function (message, index, messages) {
                 return message.length > 0 && messages.indexOf(message) === index;
             }).join(" · ")
             Layout.fillWidth: true
@@ -500,7 +512,7 @@ ApplicationWindow {
             maximumLineCount: 1
             elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
-            color: root.backend.transportStatus.length || root.backend.syncStatus.length || root.backend.seekStatus.length ? "#edbb82" : "#b9c4d0"
+            color: root.backend.playerNotice.length || root.backend.transportStatus.length || root.backend.syncStatus.length || root.backend.seekStatus.length ? "#edbb82" : "#b9c4d0"
             font.pixelSize: 12
             ToolTip.visible: statusHover.hovered
             ToolTip.delay: 650
@@ -567,12 +579,14 @@ ApplicationWindow {
                 }
                 RowLayout {
                     QuietButton {
+                        objectName: "retryMatchButton"
                         text: "重新匹配"
+                        enabled: root.backend.playerAvailable
                         onClicked: root.backend.retry()
                     }
                     QuietButton {
+                        objectName: "importLrcButton"
                         text: "导入 LRC"
-                        enabled: root.backend.title.length > 0
                         onClicked: importDialog.open()
                     }
                 }
@@ -652,7 +666,7 @@ ApplicationWindow {
                         anchors.centerIn: parent
                         width: parent.width - 24
                         visible: candidateList.count === 0
-                        text: "输入歌名或歌手查找歌词，\n也可以导入本地 LRC 文件。"
+                        text: "输入歌名或歌手搜索并预览歌词，\n也可以导入本地 LRC 文件。"
                         color: "#bdbdc5"
                         font.pixelSize: 14
                         horizontalAlignment: Text.AlignHCenter
@@ -682,6 +696,7 @@ ApplicationWindow {
                         to: 30000
                         stepSize: 100
                         editable: true
+                        enabled: root.backend.playerAvailable
                         value: root.backend.advanceMs
                         onValueModified: root.backend.advanceMs = value
                     }
@@ -689,10 +704,12 @@ ApplicationWindow {
                 RowLayout {
                     QuietButton {
                         text: "恢复零偏移"
+                        enabled: root.backend.playerAvailable
                         onClicked: root.backend.advanceMs = 0
                     }
                     QuietButton {
                         text: "重置歌曲绑定"
+                        enabled: root.backend.playerAvailable
                         onClicked: root.backend.resetBinding()
                     }
                 }

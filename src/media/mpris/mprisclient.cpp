@@ -363,14 +363,8 @@ void MprisConnection::propertiesChanged(const QString &interface, const QVariant
         m_snapshot.canGoPrevious = false;
     if (invalidated.contains(QStringLiteral("CanGoNext")))
         m_snapshot.canGoNext = false;
-    if (invalidated.contains(QStringLiteral("Metadata"))) {
-        m_snapshot.metadata = {};
-        m_snapshot.trackId.clear();
-        ++m_snapshot.trackEpoch;
-        ++m_snapshot.clockGeneration;
-        ++m_positionRequest;
-        m_snapshot.positionMs.reset();
-    }
+    // A transient Metadata invalidation keeps the last known identity until the
+    // refreshed GetAll reply arrives; some players invalidate it while pausing.
     if (invalidated.contains(QStringLiteral("Position")) || invalidated.contains(QStringLiteral("Rate")) ||
         invalidated.contains(QStringLiteral("PlaybackStatus"))) {
         ++m_snapshot.clockGeneration;

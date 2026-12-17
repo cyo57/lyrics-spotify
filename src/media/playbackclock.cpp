@@ -52,6 +52,14 @@ void PlaybackClock::update(const PlayerSnapshot &snapshot, bool calibrated) {
 void PlaybackClock::invalidate() {
     m_anchor.reset();
 }
+void PlaybackClock::freeze() {
+    if (!m_anchor)
+        return;
+    const auto current = positionMs();
+    m_anchor = current;
+    m_anchorTime = m_now();
+    m_state = PlaybackState::Paused;
+}
 bool PlaybackClock::observeGap() {
     const qint64 now = m_now();
     const qint64 wall = m_wallNow();

@@ -305,6 +305,34 @@ class WindowPresentationTests : public QObject {
         QCOMPARE(status->height(), 20.0);
         QCOMPARE(view->height(), lyricHeight);
     }
+    void emptyStateOffersPreviewSearchWithoutPlayer() {
+        QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-preview-entry-XXXXXX"));
+        QVERIFY(temporary.isValid());
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, temporary.path());
+        PlayerSelector selector;
+        LyricsController controller({});
+        AppFacade facade(&selector, &controller);
+        QQmlEngine engine;
+        QQmlComponent component(&engine, QUrl::fromLocalFile(QStringLiteral(APP_QML_DIR "/Main.qml")));
+        std::unique_ptr<QObject> root(component.createWithInitialProperties(
+            {{"backend", QVariant::fromValue(&facade)}, {"width", 1120}, {"height", 760}}));
+        QVERIFY2(root, qPrintable(component.errorString()));
+        auto *window = qobject_cast<QQuickWindow *>(root.get());
+        QVERIFY(window && QTest::qWaitForWindowExposed(window));
+        auto *emptySearch = root->findChild<QQuickItem *>(QStringLiteral("emptySearchButton"));
+        auto *retry = root->findChild<QQuickItem *>(QStringLiteral("retryMatchButton"));
+        auto *import = root->findChild<QQuickItem *>(QStringLiteral("importLrcButton"));
+        auto *searchField = root->findChild<QQuickItem *>(QStringLiteral("lyricSearchField"));
+        QVERIFY(emptySearch && retry && import && searchField);
+        QVERIFY(emptySearch->isVisible() && emptySearch->isEnabled());
+        QVERIFY(!facade.previewing());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          emptySearch->mapToScene(QPointF(emptySearch->width() / 2, emptySearch->height() / 2)).toPoint());
+        QTRY_VERIFY(root->property("correctionOpen").toBool());
+        QTRY_VERIFY(searchField->hasActiveFocus());
+        QVERIFY(!retry->isEnabled());
+        QVERIFY(import->isEnabled());
+    }
     void settingsWheelReachesPlacementAfterChangingTabs() {
         QTemporaryDir temporary(QDir::tempPath() + QStringLiteral("/lyrics-settings-scroll-XXXXXX"));
         QVERIFY(temporary.isValid());
