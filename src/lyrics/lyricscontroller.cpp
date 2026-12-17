@@ -198,8 +198,7 @@ void LyricsController::setPlayer(const PlayerSnapshot &snapshot) {
         // keep the retained song/lyrics visible and wait for a valid track.
         if (!m_preview && !m_player.uniqueOwner.isEmpty())
             return;
-        if (!m_preview && m_player.uniqueOwner.isEmpty() &&
-            metadataDiffers(m_player.metadata, snapshot.metadata)) {
+        if (!m_preview && m_player.uniqueOwner.isEmpty() && metadataDiffers(m_player.metadata, snapshot.metadata)) {
             // No live logical track exists yet (synthetic paused test/startup
             // snapshots); keep metadata available for duration/artwork display.
             m_player.metadata = snapshot.metadata;

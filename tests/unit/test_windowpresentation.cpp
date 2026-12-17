@@ -326,8 +326,9 @@ class WindowPresentationTests : public QObject {
         QVERIFY(emptySearch && retry && import && searchField);
         QVERIFY(emptySearch->isVisible() && emptySearch->isEnabled());
         QVERIFY(!facade.previewing());
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
-                          emptySearch->mapToScene(QPointF(emptySearch->width() / 2, emptySearch->height() / 2)).toPoint());
+        QTest::mouseClick(
+            window, Qt::LeftButton, Qt::NoModifier,
+            emptySearch->mapToScene(QPointF(emptySearch->width() / 2, emptySearch->height() / 2)).toPoint());
         QTRY_VERIFY(root->property("correctionOpen").toBool());
         QTRY_VERIFY(searchField->hasActiveFocus());
         QVERIFY(!retry->isEnabled());

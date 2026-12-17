@@ -19,9 +19,11 @@ Window {
     property real currentRevealProgress: 0
     property real revealProgress: 0
     property bool presentationReady: false
+    // A drag can release outside the window; clear stale hover until the pointer re-enters.
+    property bool dragReleasedOutside: false
     readonly property bool revealRunning: reveal.running
     readonly property bool dragActive: dragArea.pressed
-    readonly property bool pointerInside: overlayHover.hovered || lockButton.hovered
+    readonly property bool pointerInside: !dragReleasedOutside && (overlayHover.hovered || lockButton.hovered)
     readonly property bool chromeVisible: !backend.clickThrough && (pointerInside || dragActive)
     readonly property real chromeClearance: Math.max(0, 36 - lyricArea.effectPadding)
     readonly property color previewColor: backend.desktopStyle.inactiveColor
@@ -179,17 +181,30 @@ Window {
         anchors.fill: parent
         enabled: !root.backend.clickThrough
         acceptedButtons: Qt.LeftButton
-        onPressed: mouse => root.backend.beginOverlayDrag(mouse.x, mouse.y)
+        onPressed: mouse => {
+            root.dragReleasedOutside = false;
+            root.backend.beginOverlayDrag(mouse.x, mouse.y);
+        }
         onPositionChanged: mouse => {
             if (pressed)
                 root.backend.updateOverlayDrag(mouse.x, mouse.y);
         }
-        onReleased: root.backend.endOverlayDrag()
-        onCanceled: root.backend.endOverlayDrag()
+        onReleased: mouse => {
+            root.backend.endOverlayDrag();
+            root.dragReleasedOutside = mouse.x < 0 || mouse.y < 0 || mouse.x >= width || mouse.y >= height;
+        }
+        onCanceled: mouse => {
+            root.backend.endOverlayDrag();
+            root.dragReleasedOutside = mouse.x < 0 || mouse.y < 0 || mouse.x >= width || mouse.y >= height;
+        }
     }
     HoverHandler {
         id: overlayHover
         enabled: !root.backend.clickThrough
+        onPointChanged: {
+            if (!dragArea.pressed && point.position.x >= 0 && point.position.y >= 0 && point.position.x < root.width && point.position.y < root.height)
+                root.dragReleasedOutside = false;
+        }
     }
     Rectangle {
         objectName: "overlayHoverBoundary"

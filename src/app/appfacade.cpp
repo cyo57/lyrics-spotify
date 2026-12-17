@@ -109,10 +109,10 @@ void AppFacade::attachOverlay(OverlayController *overlay) {
 void AppFacade::setSnapshot(const PlayerSnapshot &snapshot, bool calibrated) {
     // Blank metadata for an already displayed track is a transient detach, not
     // a new playback position: keep the retained lyric line frozen.
-    const bool trackMetadataMissing = snapshot.metadata.title.trimmed().isEmpty() &&
-                                      !m_controller->displayMetadata().title.trimmed().isEmpty();
-    const bool timeline = !snapshot.uniqueOwner.isEmpty() && snapshot.state != PlaybackState::Stopped &&
-                          !trackMetadataMissing;
+    const bool trackMetadataMissing =
+        snapshot.metadata.title.trimmed().isEmpty() && !m_controller->displayMetadata().title.trimmed().isEmpty();
+    const bool timeline =
+        !snapshot.uniqueOwner.isEmpty() && snapshot.state != PlaybackState::Stopped && !trackMetadataMissing;
     const bool transportIdentityChanged = m_snapshot.serviceName != snapshot.serviceName ||
                                           m_snapshot.uniqueOwner != snapshot.uniqueOwner ||
                                           m_snapshot.connectionGeneration != snapshot.connectionGeneration ||
