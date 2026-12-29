@@ -5,6 +5,9 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusVariant>
+#include <QFileInfo>
+#include <QMimeDatabase>
+#include <QRegularExpression>
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -22,6 +25,34 @@ QVariantMap asMap(const QVariant &value) {
         return qdbus_cast<QVariantMap>(value);
     return value.toMap();
 }
+void inferLocalAudioMetadata(TrackMetadata &track) {
+    // VLC can report only a file URL for untagged audio. Never read the file
+    // or include directory names or remote URLs in a lyrics search.
+    if (!track.title.trimmed().isEmpty() || !track.sourceUrl.isLocalFile() || !track.sourceUrl.host().isEmpty())
+        return;
+    const auto file = track.sourceUrl.fileName();
+    const auto mime = QMimeDatabase().mimeTypeForFile(file, QMimeDatabase::MatchExtension);
+    if (!mime.name().startsWith(QStringLiteral("audio/")))
+        return;
+    auto title = QFileInfo(file).completeBaseName().trimmed();
+    // Remove a trailing karaoke export label, but keep ordinary hyphenated titles.
+    static const QRegularExpression accompaniment(
+        QStringLiteral(R"(\s*-\s*(?:和声|和聲)?伴奏(?:\s*[-+]\s*\d+\s*key)?$)"),
+        QRegularExpression::CaseInsensitiveOption);
+    const auto suffix = accompaniment.match(title);
+    if (suffix.capturedStart() > 0)
+        title.truncate(suffix.capturedStart());
+    static const QRegularExpression separator(QStringLiteral(R"(\s+-\s+|(?<=\p{Han})-(?=\p{Han}))"));
+    const auto split = separator.match(title);
+    if (split.hasMatch()) {
+        const auto artist = title.left(split.capturedStart());
+        if (track.artists.join(QString()).trimmed().isEmpty())
+            track.artists = {artist};
+        if (track.artists.contains(artist, Qt::CaseInsensitive))
+            title.remove(0, split.capturedEnd());
+    }
+    track.title = title;
+}
 TrackMetadata decodeMetadata(const QVariantMap &metadata) {
     TrackMetadata track;
     track.title = unbox(metadata.value(QStringLiteral("xesam:title"))).toString();
@@ -34,6 +65,7 @@ TrackMetadata decodeMetadata(const QVariantMap &metadata) {
         track.durationMs = duration / 1000;
     track.artUrl = QUrl(unbox(metadata.value(QStringLiteral("mpris:artUrl"))).toString());
     track.sourceUrl = QUrl(unbox(metadata.value(QStringLiteral("xesam:url"))).toString());
+    inferLocalAudioMetadata(track);
     return track;
 }
 QDBusMessage propertyCall(const QString &owner, const QString &method) {

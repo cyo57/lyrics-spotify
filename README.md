@@ -134,6 +134,10 @@ lyrics stay in your home directory.
 
 - **Player does not appear** — the player must publish to MPRIS (Linux) or SMTC
   (Windows); check that the app is actively playing and restart it if needed.
+- **VLC reports no title for local audio** — on Linux, when the player omits the
+  title, the app uses the audio filename to infer a title and artist for online
+  lyrics searches. The search excludes the directory path. If the filename
+  doesn't follow the “Artist - Title” pattern, use the magnifier to search manually.
 - **Clicking lyrics does nothing** — the player does not advertise seek or
   playback-position control, or the current track has no usable identifier.
   Unsupported actions stay disabled with a tooltip.

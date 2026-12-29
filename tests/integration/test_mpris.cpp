@@ -210,6 +210,49 @@ SeekRequest requestFor(const PlayerSnapshot &snapshot, qint64 positionMs, quint6
 class MprisTests : public QObject {
     Q_OBJECT
   private slots:
+    void localAudioWithoutTitle() {
+        const QString name = QStringLiteral("local-audio");
+        auto bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, name);
+        VirtualPlayer fake;
+        QVERIFY(bus.registerVirtualObject(objectPath, &fake));
+        const auto url = QUrl::fromLocalFile(QStringLiteral("/Music/歌手-歌名-和声伴奏-1key.mp3"));
+        QVariantMap metadata{{QStringLiteral("xesam:url"), QString::fromLatin1(url.toEncoded())},
+                             {QStringLiteral("mpris:trackid"), QVariant::fromValue(QDBusObjectPath(fake.track))},
+                             {QStringLiteral("mpris:length"), qlonglong(282175556)}};
+        fake.capabilityOverrides.insert(QStringLiteral("Metadata"), metadata);
+        MprisConnection connection(QDBusConnection::sessionBus(), QStringLiteral("org.mpris.MediaPlayer2.vlc"),
+                                   bus.baseService(), 1);
+        connection.start();
+        QTRY_VERIFY(connection.snapshot().positionMs.has_value());
+        const auto &snapshot = connection.snapshot();
+        QVERIFY(hasLiveTrack(snapshot));
+        QCOMPARE(snapshot.metadata.title, QStringLiteral("歌名"));
+        QCOMPARE(snapshot.metadata.artists, QStringList{QStringLiteral("歌手")});
+        QCOMPARE(snapshot.metadata.sourceUrl, url);
+        QCOMPARE(snapshot.metadata.durationMs.value(), 282175);
+        QCOMPARE(snapshot.trackId, fake.track);
+
+        const auto update = [&] { fake.changed(bus, {{QStringLiteral("Metadata"), metadata}}); };
+        metadata.insert(QStringLiteral("xesam:title"), QStringLiteral("Tagged title"));
+        update();
+        QTRY_COMPARE(snapshot.metadata.title, QStringLiteral("Tagged title"));
+        QVERIFY(snapshot.metadata.artists.isEmpty());
+
+        metadata.insert(QStringLiteral("xesam:title"), QStringLiteral("  "));
+        metadata.insert(QStringLiteral("xesam:artist"), QStringList{QStringLiteral("Tagged artist")});
+        metadata.insert(QStringLiteral("xesam:url"), QStringLiteral("file:///Music/Part.2-A.flac"));
+        update();
+        QTRY_COMPARE(snapshot.metadata.title, QStringLiteral("Part.2-A"));
+        QCOMPARE(snapshot.metadata.artists, QStringList{QStringLiteral("Tagged artist")});
+
+        metadata.remove(QStringLiteral("xesam:artist"));
+        metadata.insert(QStringLiteral("xesam:url"), QStringLiteral("https://example.org/private.mp3"));
+        update();
+        QTRY_COMPARE(snapshot.metadata.sourceUrl.scheme(), QStringLiteral("https"));
+        QVERIFY(!hasLiveTrack(snapshot));
+        bus.unregisterObject(objectPath);
+        QDBusConnection::disconnectFromBus(name);
+    }
     void seekWithoutPlayerRejectsWithTypedRequest() {
         PlayerSelector selector;
         MprisClient client(&selector);
