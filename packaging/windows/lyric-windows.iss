@@ -1,7 +1,7 @@
 ; Inno Setup 6 script for the Windows installer.
 ; Build with ISCC.exe /DAppVersion=<version> /DStageDir=<windeployqt stage>
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.1.1"
 #endif
 #ifndef StageDir
   #define StageDir "..\..\dist\lyric-windows-" + AppVersion + "-win64"

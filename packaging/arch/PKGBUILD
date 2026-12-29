@@ -1,6 +1,6 @@
 # Local source recipe; scripts/build-arch-package.sh supplies the archive and checksum.
 pkgname=lyric-linux
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc='Native Qt lyrics companion and Wayland desktop overlay'
 arch=('x86_64' 'aarch64')
