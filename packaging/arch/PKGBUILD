@@ -7,7 +7,8 @@ arch=('x86_64' 'aarch64')
 license=('GPL-3.0-only')
 # Third-party notices are installed by CMake under /usr/share/doc/lyric-linux.
 depends=(
-    'gcc-libs' 'glibc'
+    # Arch split gcc-libs (2026-12); official packages now depend on libgcc/libstdc++.
+    'libgcc' 'libstdc++' 'glibc'
     # qt6-declarative includes the QtQuick.Dialogs and QtQuick.Effects runtime modules.
     'qt6-base>=6.8' 'qt6-declarative>=6.8' 'qt6-wayland>=6.8' 'qt6-svg>=6.8'
     'layer-shell-qt>=6.6' 'wayland' 'opencc' 'openssl>=3' 'zlib'
